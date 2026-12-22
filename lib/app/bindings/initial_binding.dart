@@ -1,8 +1,20 @@
 import 'package:get/get.dart';
 
+import '../../data/services/auth_service.dart';
+import '../../data/services/firebase_service.dart';
+import '../../data/services/user_profile_service.dart';
+
 class InitialBinding extends Bindings {
   @override
   void dependencies() {
-    // Dependency global akan didaftarkan pada milestone berikutnya.
+    Get.lazyPut<FirebaseService>(FirebaseService.new, fenix: true);
+    Get.lazyPut<AuthService>(
+      () => AuthService(firebaseService: Get.find<FirebaseService>()),
+      fenix: true,
+    );
+    Get.lazyPut<UserProfileService>(
+      () => UserProfileService(firebaseService: Get.find<FirebaseService>()),
+      fenix: true,
+    );
   }
 }
