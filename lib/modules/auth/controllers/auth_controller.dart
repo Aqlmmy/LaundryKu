@@ -10,6 +10,14 @@ import '../../../data/models/user_model.dart';
 import '../../../data/services/auth_service.dart';
 import '../../../data/services/user_profile_service.dart';
 import '../../../shared/helpers/validators.dart';
+import '../../customer/controllers/customer_booking_controller.dart';
+import '../../customer/controllers/customer_history_controller.dart';
+import '../../customer/controllers/customer_main_controller.dart';
+import '../../customer/controllers/customer_tracking_controller.dart';
+import '../../owner/controllers/owner_main_controller.dart';
+import '../../owner/controllers/owner_orders_controller.dart';
+import '../../owner/controllers/owner_services_controller.dart';
+import '../../owner/controllers/owner_transactions_controller.dart';
 
 /// Controller autentikasi nomor HP, OTP, dan sesi berbasis role.
 class AuthController extends GetxController {
@@ -228,6 +236,7 @@ class AuthController extends GetxController {
     isLoading.value = true;
     try {
       await _authService.signOut();
+      _clearSessionControllers();
       currentUserProfile.value = null;
       phoneController.clear();
       otpController.clear();
@@ -246,6 +255,24 @@ class AuthController extends GetxController {
         message: e.message,
         isError: true,
       );
+    }
+  }
+
+  /// Menghapus controller modul Customer/Owner agar stream dibatalkan saat logout.
+  void _clearSessionControllers() {
+    _deleteIfRegistered<CustomerMainController>();
+    _deleteIfRegistered<CustomerBookingController>();
+    _deleteIfRegistered<CustomerTrackingController>();
+    _deleteIfRegistered<CustomerHistoryController>();
+    _deleteIfRegistered<OwnerMainController>();
+    _deleteIfRegistered<OwnerOrdersController>();
+    _deleteIfRegistered<OwnerServicesController>();
+    _deleteIfRegistered<OwnerTransactionsController>();
+  }
+
+  void _deleteIfRegistered<T extends GetxController>() {
+    if (Get.isRegistered<T>()) {
+      Get.delete<T>(force: true);
     }
   }
 

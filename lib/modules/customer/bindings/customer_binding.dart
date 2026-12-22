@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 
+import '../../../data/repositories/service_repository.dart';
 import '../../../data/services/customer_demo_service.dart';
 import '../controllers/customer_booking_controller.dart';
 import '../controllers/customer_history_controller.dart';
@@ -16,13 +17,13 @@ class CustomerBinding extends Bindings {
     );
     Get.lazyPut<CustomerMainController>(
       () => CustomerMainController(
-        demoService: Get.find<CustomerDemoService>(),
+        serviceRepository: Get.find<ServiceRepository>(),
       ),
       fenix: true,
     );
     Get.lazyPut<CustomerBookingController>(
       () => CustomerBookingController(
-        demoService: Get.find<CustomerDemoService>(),
+        serviceRepository: Get.find<ServiceRepository>(),
       ),
       fenix: true,
     );

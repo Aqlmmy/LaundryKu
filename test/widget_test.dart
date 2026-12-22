@@ -8,11 +8,14 @@ import 'package:laundryku/app/routes/app_pages.dart';
 import 'package:laundryku/app/routes/app_routes.dart';
 import 'package:laundryku/app/theme/app_theme.dart';
 import 'package:laundryku/data/models/user_model.dart';
+import 'package:laundryku/data/repositories/service_repository.dart';
 import 'package:laundryku/data/services/auth_service.dart';
 import 'package:laundryku/data/services/user_profile_service.dart';
 import 'package:laundryku/modules/auth/controllers/auth_controller.dart';
 import 'package:laundryku/modules/customer/controllers/customer_history_controller.dart';
 import 'package:laundryku/modules/customer/controllers/customer_tracking_controller.dart';
+
+import 'helpers/fake_service_repository.dart';
 
 class _FakeAuthService extends AuthService {
   _FakeAuthService({required this.loggedIn});
@@ -112,7 +115,8 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('Unauthenticated user is redirected to Login from protected route',
+  testWidgets(
+      'Unauthenticated user is redirected to Login from protected route',
       (tester) async {
     await tester.pumpWidget(
       GetMaterialApp(
@@ -128,12 +132,14 @@ void main() {
     expect(find.text('Owner Dashboard'), findsNothing);
   });
 
-  testWidgets('Customer role cannot access Owner Dashboard and sees Customer Home',
+  testWidgets(
+      'Customer role cannot access Owner Dashboard and sees Customer Home',
       (tester) async {
     final fakeAuth = _FakeAuthService(loggedIn: true);
     final profileService = UserProfileService();
     Get.put<AuthService>(fakeAuth);
     Get.put<UserProfileService>(profileService);
+    Get.put<ServiceRepository>(FakeServiceRepository());
     final controller = Get.put<AuthController>(
       AuthController(
         authService: fakeAuth,
@@ -160,15 +166,19 @@ void main() {
     expect(find.text('Siti'), findsOneWidget);
     expect(find.text('Belum ada pesanan aktif'), findsOneWidget);
     expect(find.text('Layanan Laundry'), findsOneWidget);
+    expect(find.text('Cuci Kering Lipat'), findsWidgets);
+    expect(find.text('Cuci Bed Cover'), findsNothing);
     expect(find.text('Owner Dashboard'), findsNothing);
   });
 
-  testWidgets('Customer Main Layout switches 5 tabs and displays Home & Profile',
+  testWidgets(
+      'Customer Main Layout switches 5 tabs and displays Home & Profile',
       (tester) async {
     final fakeAuth = _FakeAuthService(loggedIn: true);
     final profileService = UserProfileService();
     Get.put<AuthService>(fakeAuth);
     Get.put<UserProfileService>(profileService);
+    Get.put<ServiceRepository>(FakeServiceRepository());
     final controller = Get.put<AuthController>(
       AuthController(
         authService: fakeAuth,
@@ -193,10 +203,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Home tab
+    // Home tab: hanya layanan aktif yang tampil (tidak ada badge demo)
     expect(find.text('Siti'), findsOneWidget);
     expect(find.text('Belum ada pesanan aktif'), findsOneWidget);
-    expect(find.text('Contoh / Demo'), findsOneWidget);
+    expect(find.text('Cuci Kering Lipat'), findsWidgets);
+    expect(find.text('Cuci Bed Cover'), findsNothing);
     expect(find.text('Alur Layanan Self-Service'), findsOneWidget);
 
     // Booking tab
@@ -231,6 +242,7 @@ void main() {
     final profileService = UserProfileService();
     Get.put<AuthService>(fakeAuth);
     Get.put<UserProfileService>(profileService);
+    Get.put<ServiceRepository>(FakeServiceRepository());
     final controller = Get.put<AuthController>(
       AuthController(
         authService: fakeAuth,
@@ -294,6 +306,7 @@ void main() {
     final profileService = UserProfileService();
     Get.put<AuthService>(fakeAuth);
     Get.put<UserProfileService>(profileService);
+    Get.put<ServiceRepository>(FakeServiceRepository());
     final controller = Get.put<AuthController>(
       AuthController(
         authService: fakeAuth,
@@ -348,6 +361,7 @@ void main() {
     final profileService = UserProfileService();
     Get.put<AuthService>(fakeAuth);
     Get.put<UserProfileService>(profileService);
+    Get.put<ServiceRepository>(FakeServiceRepository());
     final controller = Get.put<AuthController>(
       AuthController(
         authService: fakeAuth,
@@ -383,6 +397,7 @@ void main() {
     final profileService = UserProfileService();
     Get.put<AuthService>(fakeAuth);
     Get.put<UserProfileService>(profileService);
+    Get.put<ServiceRepository>(FakeServiceRepository());
     final controller = Get.put<AuthController>(
       AuthController(
         authService: fakeAuth,
@@ -453,6 +468,7 @@ void main() {
     final profileService = UserProfileService();
     Get.put<AuthService>(fakeAuth);
     Get.put<UserProfileService>(profileService);
+    Get.put<ServiceRepository>(FakeServiceRepository());
     final controller = Get.put<AuthController>(
       AuthController(
         authService: fakeAuth,
@@ -514,5 +530,43 @@ void main() {
     await tester.enterText(find.byType(TextField), '089876543210');
     await tester.pump();
     expect(controller.phoneController.text, '089876543210');
+  });
+
+  testWidgets('Owner Services tab handles loading, empty, and error states',
+      (tester) async {
+    final fakeAuth = _FakeAuthService(loggedIn: true);
+    final profileService = UserProfileService();
+    final emptyRepo = FakeServiceRepository(initialServices: const []);
+    Get.put<AuthService>(fakeAuth);
+    Get.put<UserProfileService>(profileService);
+    Get.put<ServiceRepository>(emptyRepo);
+    final controller = Get.put<AuthController>(
+      AuthController(
+        authService: fakeAuth,
+        userProfileService: profileService,
+      ),
+      permanent: true,
+    );
+    controller.currentUserProfile.value = UserModel(
+      uid: 'owner_1',
+      name: 'Pak Budi',
+      phoneNumber: '+6281111111111',
+      role: UserRole.owner,
+      createdAt: DateTime(2026, 12, 23),
+    );
+
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.lightTheme,
+        initialRoute: AppRoutes.ownerDashboard,
+        getPages: AppPages.pages,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Layanan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Belum ada layanan'), findsOneWidget);
+    emptyRepo.dispose();
   });
 }

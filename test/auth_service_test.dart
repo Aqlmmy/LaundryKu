@@ -67,7 +67,8 @@ void main() {
   });
 
   group('AuthService without Firebase initialization', () {
-    test('reports not logged in and returns friendly error on sendOtp', () async {
+    test('reports not logged in and returns friendly error on sendOtp',
+        () async {
       final authService = AuthService();
       expect(authService.isLoggedIn, isFalse);
       expect(authService.currentUser, isNull);
@@ -82,7 +83,8 @@ void main() {
       expect(receivedError, contains('Konfigurasi Firebase belum tersedia'));
     });
 
-    test('throws AuthFailure on verifyOtp when Firebase unconfigured', () async {
+    test('throws AuthFailure on verifyOtp when Firebase unconfigured',
+        () async {
       final authService = AuthService();
       expect(
         () => authService.verifyOtp(verificationId: 'id', smsCode: '123456'),

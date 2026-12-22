@@ -1,12 +1,10 @@
-import 'package:flutter/material.dart';
-
 import '../models/laundry_service_model.dart';
 import '../models/order_model.dart';
 
-/// Penyedia data contoh layanan dan pesanan laundry lokal (Milestone 04A & 04B).
+/// Penyedia data contoh pesanan laundry lokal (Milestone 04B).
 ///
 /// Dipisahkan dari UI agar mudah diganti dengan Cloud Firestore pada
-/// Milestone 06.
+/// Milestone 06C.
 class CustomerDemoService {
   const CustomerDemoService();
 
@@ -17,32 +15,32 @@ class CustomerDemoService {
         name: 'Cuci Kering Lipat',
         description: 'Cuci bersih, kering mesin, dan lipat rapi.',
         pricePerKg: 6000,
-        estimatedDuration: '1 - 2 hari',
-        icon: Icons.local_laundry_service_rounded,
+        estimatedDays: 2,
+        iconKey: 'laundry',
       ),
       LaundryServiceModel(
         id: 'demo_cuci_setrika',
         name: 'Cuci Setrika Reguler',
         description: 'Cuci bersih, setrika uap, dan wangi tahan lama.',
         pricePerKg: 8000,
-        estimatedDuration: '2 hari',
-        icon: Icons.iron_rounded,
+        estimatedDays: 2,
+        iconKey: 'iron',
       ),
       LaundryServiceModel(
         id: 'demo_express',
         name: 'Cuci Setrika Express',
         description: 'Layanan prioritas selesai lebih cepat.',
         pricePerKg: 12000,
-        estimatedDuration: '1 hari',
-        icon: Icons.flash_on_rounded,
+        estimatedDays: 1,
+        iconKey: 'express',
       ),
       LaundryServiceModel(
         id: 'demo_bed_cover',
         name: 'Cuci Selimut & Bed Cover',
         description: 'Perawatan khusus bahan tebal dan besar.',
         pricePerKg: 15000,
-        estimatedDuration: '2 - 3 hari',
-        icon: Icons.bed_rounded,
+        estimatedDays: 3,
+        iconKey: 'bed',
       ),
     ];
   }

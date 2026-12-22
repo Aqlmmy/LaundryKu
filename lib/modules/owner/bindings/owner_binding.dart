@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 
+import '../../../data/repositories/service_repository.dart';
 import '../../../data/services/owner_demo_service.dart';
 import '../controllers/owner_main_controller.dart';
 import '../controllers/owner_orders_controller.dart';
@@ -26,7 +27,7 @@ class OwnerBinding extends Bindings {
     );
     Get.lazyPut<OwnerServicesController>(
       () => OwnerServicesController(
-        demoService: Get.find<OwnerDemoService>(),
+        serviceRepository: Get.find<ServiceRepository>(),
       ),
       fenix: true,
     );

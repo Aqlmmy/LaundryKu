@@ -6,7 +6,7 @@ import '../../../app/theme/app_colors.dart';
 import '../../../data/models/laundry_service_model.dart';
 import '../controllers/owner_services_controller.dart';
 
-/// Dialog tambah/edit layanan laundry lokal sementara untuk Owner (Milestone 05).
+/// Dialog tambah/edit layanan laundry untuk Owner (Milestone 06B).
 class OwnerServiceFormDialog extends StatefulWidget {
   const OwnerServiceFormDialog({super.key, this.existingService});
 
@@ -30,7 +30,7 @@ class _OwnerServiceFormDialogState extends State<OwnerServiceFormDialog> {
   late final TextEditingController _nameController;
   late final TextEditingController _descController;
   late final TextEditingController _priceController;
-  late final TextEditingController _durationController;
+  late final TextEditingController _daysController;
   String _errorText = '';
 
   bool get _isEdit => widget.existingService != null;
@@ -45,8 +45,8 @@ class _OwnerServiceFormDialogState extends State<OwnerServiceFormDialog> {
     _priceController = TextEditingController(
       text: widget.existingService?.pricePerKg.toString() ?? '',
     );
-    _durationController = TextEditingController(
-      text: widget.existingService?.estimatedDuration ?? '',
+    _daysController = TextEditingController(
+      text: widget.existingService?.estimatedDays.toString() ?? '',
     );
   }
 
@@ -55,16 +55,16 @@ class _OwnerServiceFormDialogState extends State<OwnerServiceFormDialog> {
     _nameController.dispose();
     _descController.dispose();
     _priceController.dispose();
-    _durationController.dispose();
+    _daysController.dispose();
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final controller = Get.find<OwnerServicesController>();
     final error = controller.validateServiceForm(
       name: _nameController.text,
       rawPrice: _priceController.text,
-      duration: _durationController.text,
+      rawEstimatedDays: _daysController.text,
     );
     if (error != null) {
       setState(() => _errorText = error);
@@ -72,27 +72,35 @@ class _OwnerServiceFormDialogState extends State<OwnerServiceFormDialog> {
     }
 
     final price = int.parse(_priceController.text.trim());
+    final days = int.parse(_daysController.text.trim());
+    final bool success;
+
     if (_isEdit) {
-      controller.updateService(
+      success = await controller.updateService(
         id: widget.existingService!.id,
         name: _nameController.text,
         description: _descController.text,
         pricePerKg: price,
-        estimatedDuration: _durationController.text,
+        estimatedDays: days,
       );
     } else {
-      controller.addService(
+      success = await controller.addService(
         name: _nameController.text,
         description: _descController.text,
         pricePerKg: price,
-        estimatedDuration: _durationController.text,
+        estimatedDays: days,
       );
     }
-    Navigator.of(context).pop();
+
+    if (success && mounted) {
+      Navigator.of(context).pop();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final controller = Get.find<OwnerServicesController>();
+
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Text(
@@ -115,7 +123,7 @@ class _OwnerServiceFormDialogState extends State<OwnerServiceFormDialog> {
               controller: _descController,
               maxLines: 2,
               decoration: const InputDecoration(
-                labelText: 'Deskripsi',
+                labelText: 'Deskripsi (Opsional)',
                 hintText: 'Deskripsi singkat layanan',
               ),
             ),
@@ -131,10 +139,12 @@ class _OwnerServiceFormDialogState extends State<OwnerServiceFormDialog> {
             ),
             const SizedBox(height: 12),
             TextField(
-              controller: _durationController,
+              controller: _daysController,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration: const InputDecoration(
-                labelText: 'Estimasi Pengerjaan',
-                hintText: 'Contoh: 2 hari',
+                labelText: 'Estimasi Pengerjaan (Hari)',
+                hintText: 'Contoh: 2',
               ),
             ),
             if (_errorText.isNotEmpty) ...[
@@ -152,13 +162,25 @@ class _OwnerServiceFormDialogState extends State<OwnerServiceFormDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Batal'),
         ),
-        ElevatedButton(
-          onPressed: _submit,
-          style: ElevatedButton.styleFrom(
-            minimumSize: const Size(100, 44),
-          ),
-          child: Text(_isEdit ? 'Simpan' : 'Tambah'),
-        ),
+        Obx(() {
+          final submitting = controller.isSubmitting.value;
+          return ElevatedButton(
+            onPressed: submitting ? null : _submit,
+            style: ElevatedButton.styleFrom(
+              minimumSize: const Size(100, 44),
+            ),
+            child: submitting
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : Text(_isEdit ? 'Simpan' : 'Tambah'),
+          );
+        }),
       ],
     );
   }

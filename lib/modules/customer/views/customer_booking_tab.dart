@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../shared/helpers/formatters.dart';
+import '../../../shared/widgets/empty_state_card.dart';
 import '../../../shared/widgets/laundry_card.dart';
 import '../controllers/customer_booking_controller.dart';
 
@@ -72,6 +73,60 @@ class CustomerBookingTab extends GetView<CustomerBookingController> {
                 ),
                 const SizedBox(height: 10),
                 Obx(() {
+                  if (controller.isLoadingServices.value) {
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 28),
+                      child: Center(child: CircularProgressIndicator()),
+                    );
+                  }
+
+                  if (controller.servicesError.value.isNotEmpty) {
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: LaundryCard(
+                        padding: const EdgeInsets.all(18),
+                        child: Column(
+                          children: [
+                            const Icon(
+                              Icons.cloud_off_rounded,
+                              color: AppColors.danger,
+                              size: 30,
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              controller.servicesError.value,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            ElevatedButton(
+                              onPressed: controller.subscribeActiveServices,
+                              style: ElevatedButton.styleFrom(
+                                minimumSize: const Size(140, 42),
+                              ),
+                              child: const Text('Coba Lagi'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
+
+                  if (controller.services.isEmpty) {
+                    return const Padding(
+                      padding: EdgeInsets.only(bottom: 12),
+                      child: EmptyStateCard(
+                        icon: Icons.local_laundry_service_outlined,
+                        title: 'Layanan belum tersedia',
+                        description:
+                            'Belum ada layanan laundry aktif yang dapat dipesan saat ini.',
+                      ),
+                    );
+                  }
+
                   final selectedId = controller.selectedService.value?.id;
                   return Column(
                     children: controller.services.map((service) {
@@ -126,14 +181,16 @@ class CustomerBookingTab extends GetView<CustomerBookingController> {
                                           color: AppColors.textPrimary,
                                         ),
                                       ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        service.description,
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          color: AppColors.textSecondary,
+                                      if (service.description.isNotEmpty) ...[
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          service.description,
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: AppColors.textSecondary,
+                                          ),
                                         ),
-                                      ),
+                                      ],
                                       const SizedBox(height: 6),
                                       Text(
                                         '${Formatters.rupiah(service.pricePerKg)}/kg • Est. ${service.estimatedDuration}',

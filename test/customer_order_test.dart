@@ -1,10 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:laundryku/data/models/order_model.dart';
-import 'package:laundryku/data/services/customer_demo_service.dart';
 import 'package:laundryku/modules/customer/controllers/customer_booking_controller.dart';
 import 'package:laundryku/modules/customer/controllers/customer_history_controller.dart';
 import 'package:laundryku/modules/customer/controllers/customer_tracking_controller.dart';
+
+import 'helpers/fake_service_repository.dart';
 
 void main() {
   tearDown(Get.reset);
@@ -32,13 +33,22 @@ void main() {
   });
 
   group('CustomerBookingController', () {
-    test('validates service selection and weight > 0', () {
+    test('loads only active services, validates form, and calculates cost',
+        () async {
+      final fakeRepo = FakeServiceRepository();
       final controller = CustomerBookingController(
-        demoService: const CustomerDemoService(),
+        serviceRepository: fakeRepo,
       );
       controller.onInit();
+      await Future<void>.delayed(Duration.zero);
 
-      expect(controller.validateBooking(), 'Pilih layanan laundry terlebih dahulu.');
+      expect(controller.services.length, 1);
+      expect(controller.services.first.isActive, isTrue);
+
+      expect(
+        controller.validateBooking(),
+        'Pilih layanan laundry terlebih dahulu.',
+      );
 
       controller.selectService(controller.services.first);
       expect(
@@ -59,6 +69,7 @@ void main() {
       expect(controller.estimatedCost, (6000 * 2.5).round());
 
       controller.onClose();
+      fakeRepo.dispose();
     });
   });
 

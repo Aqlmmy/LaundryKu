@@ -9,7 +9,7 @@ import '../../../shared/widgets/laundry_card.dart';
 import '../controllers/owner_services_controller.dart';
 import 'owner_service_form_dialog.dart';
 
-/// Tab Manajemen Layanan Owner dengan CRUD lokal sementara (Milestone 05).
+/// Tab Manajemen Layanan Owner terhubung ke Cloud Firestore (Milestone 06B).
 class OwnerServicesTab extends GetView<OwnerServicesController> {
   const OwnerServicesTab({super.key});
 
@@ -46,41 +46,61 @@ class OwnerServicesTab extends GetView<OwnerServicesController> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryLight,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: const Row(
-                    children: [
-                      Icon(
-                        Icons.info_outline_rounded,
-                        size: 18,
-                        color: AppColors.primaryDark,
-                      ),
-                      SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'Perubahan layanan masih berupa data demo lokal dan belum tersimpan ke Firebase.',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: AppColors.primaryDark,
-                          ),
-                        ),
-                      ),
-                    ],
+                const SizedBox(height: 6),
+                const Text(
+                  'Kelola daftar layanan laundry, tarif per kilogram, dan status aktif outlet.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 16),
                 Obx(() {
+                  if (controller.isLoading.value) {
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 48),
+                      child: Center(child: CircularProgressIndicator()),
+                    );
+                  }
+
+                  if (controller.errorMessage.value.isNotEmpty) {
+                    return LaundryCard(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        children: [
+                          const Icon(
+                            Icons.cloud_off_rounded,
+                            color: AppColors.danger,
+                            size: 36,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            controller.errorMessage.value,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          ElevatedButton(
+                            onPressed: controller.subscribeServices,
+                            style: ElevatedButton.styleFrom(
+                              minimumSize: const Size(140, 44),
+                            ),
+                            child: const Text('Coba Lagi'),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+
                   if (controller.services.isEmpty) {
                     return const EmptyStateCard(
                       icon: Icons.design_services_rounded,
                       title: 'Belum ada layanan',
                       description:
-                          'Ketuk tombol Tambah untuk menambahkan layanan laundry baru.',
+                          'Ketuk tombol Tambah untuk menambahkan layanan laundry pertama ke outlet.',
                     );
                   }
 
@@ -130,14 +150,16 @@ class OwnerServicesTab extends GetView<OwnerServicesController> {
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 4),
-                              Text(
-                                service.description,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.textSecondary,
+                              if (service.description.isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  service.description,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textSecondary,
+                                  ),
                                 ),
-                              ),
+                              ],
                               const SizedBox(height: 8),
                               Text(
                                 '${Formatters.rupiah(service.pricePerKg)}/kg • Est. ${service.estimatedDuration}',
@@ -159,7 +181,7 @@ class OwnerServicesTab extends GetView<OwnerServicesController> {
                                         value: service.isActive,
                                         activeThumbColor: AppColors.primary,
                                         onChanged: (_) => controller
-                                            .toggleServiceActive(service.id),
+                                            .toggleServiceActive(service),
                                       ),
                                       const Text(
                                         'Status',
@@ -227,7 +249,7 @@ class OwnerServicesTab extends GetView<OwnerServicesController> {
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
           content: Text(
-            'Layanan "${service.name}" akan dihapus dari daftar simulasi lokal.',
+            'Layanan "${service.name}" akan dihapus permanen dari daftar layanan outlet.',
           ),
           actions: [
             TextButton(
@@ -237,7 +259,7 @@ class OwnerServicesTab extends GetView<OwnerServicesController> {
             ElevatedButton(
               onPressed: () {
                 Navigator.of(dialogContext).pop();
-                controller.deleteService(service.id);
+                controller.deleteService(service.id, name: service.name);
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.danger,

@@ -1,25 +1,60 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../data/models/laundry_service_model.dart';
-import '../../../data/services/customer_demo_service.dart';
+import '../../../data/repositories/service_repository.dart';
 
-/// Controller utama untuk navigasi tab dan state Customer UI Foundation.
+/// Controller utama untuk navigasi tab dan state Home Customer (Milestone 06B).
 class CustomerMainController extends GetxController {
-  CustomerMainController({CustomerDemoService? demoService})
-      : _demoService = demoService ?? const CustomerDemoService();
+  CustomerMainController({required ServiceRepository serviceRepository})
+      : _serviceRepository = serviceRepository;
 
-  final CustomerDemoService _demoService;
+  final ServiceRepository _serviceRepository;
 
   final RxInt currentIndex = 0.obs;
   final RxBool hasActiveOrder = false.obs;
-  final RxList<LaundryServiceModel> demoServices = <LaundryServiceModel>[].obs;
+  final RxList<LaundryServiceModel> activeServices =
+      <LaundryServiceModel>[].obs;
+  final RxBool isLoadingServices = true.obs;
+  final RxString servicesError = ''.obs;
+
+  StreamSubscription<List<LaundryServiceModel>>? _servicesSubscription;
 
   @override
   void onInit() {
     super.onInit();
-    demoServices.assignAll(_demoService.getDemoServices());
+    subscribeActiveServices();
+  }
+
+  @override
+  void onClose() {
+    _servicesSubscription?.cancel();
+    _servicesSubscription = null;
+    super.onClose();
+  }
+
+  /// Memulai stream layanan aktif dari Firestore dengan pencegahan listener ganda.
+  void subscribeActiveServices() {
+    _servicesSubscription?.cancel();
+    isLoadingServices.value = true;
+    servicesError.value = '';
+
+    _servicesSubscription = _serviceRepository.watchActiveServices().listen(
+      (items) {
+        activeServices.assignAll(items);
+        isLoadingServices.value = false;
+        servicesError.value = '';
+      },
+      onError: (Object error) {
+        isLoadingServices.value = false;
+        servicesError.value = error is ServiceFailure
+            ? error.message
+            : 'Gagal memuat daftar layanan.';
+      },
+    );
   }
 
   /// Mengubah tab aktif pada bottom navigation Customer.

@@ -45,12 +45,59 @@ class CustomerHomeTab extends GetView<CustomerMainController> {
                 const SizedBox(height: 24),
                 _buildSectionTitle(
                   title: 'Layanan Laundry',
-                  trailingBadge: 'Contoh / Demo',
                 ),
                 const SizedBox(height: 12),
                 Obx(() {
+                  if (controller.isLoadingServices.value) {
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 28),
+                      child: Center(child: CircularProgressIndicator()),
+                    );
+                  }
+
+                  if (controller.servicesError.value.isNotEmpty) {
+                    return LaundryCard(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(
+                        children: [
+                          const Icon(
+                            Icons.cloud_off_rounded,
+                            color: AppColors.danger,
+                            size: 30,
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            controller.servicesError.value,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          ElevatedButton(
+                            onPressed: controller.subscribeActiveServices,
+                            style: ElevatedButton.styleFrom(
+                              minimumSize: const Size(140, 42),
+                            ),
+                            child: const Text('Coba Lagi'),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+
+                  if (controller.activeServices.isEmpty) {
+                    return const EmptyStateCard(
+                      icon: Icons.local_laundry_service_outlined,
+                      title: 'Layanan belum tersedia',
+                      description:
+                          'Saat ini belum ada layanan laundry aktif yang tersedia di outlet.',
+                    );
+                  }
+
                   return Column(
-                    children: controller.demoServices
+                    children: controller.activeServices
                         .map(
                           (service) => Padding(
                             padding: const EdgeInsets.only(bottom: 12),
@@ -85,14 +132,16 @@ class CustomerHomeTab extends GetView<CustomerMainController> {
                                             color: AppColors.textPrimary,
                                           ),
                                         ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          service.description,
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            color: AppColors.textSecondary,
+                                        if (service.description.isNotEmpty) ...[
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            service.description,
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: AppColors.textSecondary,
+                                            ),
                                           ),
-                                        ),
+                                        ],
                                         const SizedBox(height: 6),
                                         Row(
                                           children: [

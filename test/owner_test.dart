@@ -1,16 +1,20 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:laundryku/data/models/order_model.dart';
+import 'package:laundryku/data/repositories/service_repository.dart';
 import 'package:laundryku/data/services/owner_demo_service.dart';
 import 'package:laundryku/modules/owner/controllers/owner_orders_controller.dart';
 import 'package:laundryku/modules/owner/controllers/owner_services_controller.dart';
 import 'package:laundryku/modules/owner/controllers/owner_transactions_controller.dart';
 
+import 'helpers/fake_service_repository.dart';
+
 void main() {
   tearDown(Get.reset);
 
   group('OwnerOrdersController', () {
-    test('loads demo orders, filters by status/search, and separates payment', () {
+    test('loads demo orders, filters by status/search, and separates payment',
+        () {
       Get.testMode = true;
       final controller = OwnerOrdersController(
         demoService: const OwnerDemoService(),
@@ -22,19 +26,15 @@ void main() {
       expect(controller.processingCount, 2);
       expect(controller.completedCount, 2);
 
-      // Filter by status
       controller.setStatusFilter(OrderStatus.pendingConfirmation);
       expect(controller.filteredOrders.length, 1);
       expect(controller.filteredOrders.first.orderNumber, 'LK-2026-101');
 
-      // Search query
       controller.setStatusFilter(null);
       controller.onSearchChanged('Andi');
       expect(controller.filteredOrders.length, 1);
       expect(controller.filteredOrders.first.customerName, 'Andi Pratama');
 
-      // Advance status from pendingConfirmation -> accepted -> ... -> completed
-      // PaymentStatus must remain unpaid unless explicitly paid.
       controller.onSearchChanged('');
       controller.acceptOrder('own_ord_1');
       final acceptedOrder =
@@ -53,45 +53,95 @@ void main() {
   });
 
   group('OwnerServicesController', () {
-    test('supports local add, update, toggle active, and delete', () {
+    test('validates form and performs CRUD via ServiceRepository', () async {
       Get.testMode = true;
-      final controller = OwnerServicesController(
-        demoService: const OwnerDemoService(),
-      );
+      final fakeRepo = FakeServiceRepository();
+      final controller = OwnerServicesController(serviceRepository: fakeRepo);
       controller.onInit();
+      await Future<void>.delayed(Duration.zero);
 
-      final initialCount = controller.services.length;
-      controller.addService(
-        name: 'Cuci Kilat',
-        description: 'Selesai 6 jam',
-        pricePerKg: 18000,
-        estimatedDuration: '6 jam',
+      expect(controller.isLoading.value, isFalse);
+      expect(controller.services.length, 2);
+
+      expect(
+        controller.validateServiceForm(
+          name: '',
+          rawPrice: '8000',
+          rawEstimatedDays: '2',
+        ),
+        'Nama layanan wajib diisi.',
       );
-      expect(controller.services.length, initialCount + 1);
-      final added = controller.services.first;
-      expect(added.name, 'Cuci Kilat');
-      expect(added.isActive, isTrue);
+      expect(
+        controller.validateServiceForm(
+          name: 'Cuci Kilat',
+          rawPrice: '0',
+          rawEstimatedDays: '2',
+        ),
+        'Harga per kg harus lebih besar dari 0.',
+      );
+      expect(
+        controller.validateServiceForm(
+          name: 'Cuci Kilat',
+          rawPrice: '10000',
+          rawEstimatedDays: '0',
+        ),
+        'Estimasi hari pengerjaan harus lebih besar dari 0.',
+      );
 
-      controller.toggleServiceActive(added.id);
+      final addedOk = await controller.addService(
+        name: 'Cuci Kilat',
+        description: 'Selesai 1 hari',
+        pricePerKg: 18000,
+        estimatedDays: 1,
+      );
+      expect(addedOk, isTrue);
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.services.length, 3);
+      final added = controller.services.first;
+
+      await controller.toggleServiceActive(added);
+      await Future<void>.delayed(Duration.zero);
       expect(
         controller.services.firstWhere((s) => s.id == added.id).isActive,
         isFalse,
       );
 
-      controller.updateService(
+      await controller.updateService(
         id: added.id,
         name: 'Cuci Super Kilat',
-        description: 'Selesai 4 jam',
+        description: '',
         pricePerKg: 20000,
-        estimatedDuration: '4 jam',
+        estimatedDays: 1,
       );
+      await Future<void>.delayed(Duration.zero);
       expect(
         controller.services.firstWhere((s) => s.id == added.id).name,
         'Cuci Super Kilat',
       );
 
-      controller.deleteService(added.id);
-      expect(controller.services.length, initialCount);
+      await controller.deleteService(added.id, name: 'Cuci Super Kilat');
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.services.length, 2);
+
+      controller.onClose();
+      fakeRepo.dispose();
+    });
+
+    test('sets errorMessage when ServiceRepository stream emits error',
+        () async {
+      Get.testMode = true;
+      final fakeRepo = FakeServiceRepository(
+        emitError: const ServiceFailure('Akses ditolak.'),
+      );
+      final controller = OwnerServicesController(serviceRepository: fakeRepo);
+      controller.onInit();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(controller.isLoading.value, isFalse);
+      expect(controller.errorMessage.value, 'Akses ditolak.');
+
+      controller.onClose();
+      fakeRepo.dispose();
     });
   });
 

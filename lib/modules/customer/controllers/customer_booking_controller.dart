@@ -1,35 +1,68 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../data/models/laundry_service_model.dart';
-import '../../../data/services/customer_demo_service.dart';
+import '../../../data/repositories/service_repository.dart';
 
-/// Controller untuk form dan kalkulasi estimasi pemesanan laundry (Milestone 04B).
+/// Controller untuk form dan kalkulasi estimasi pemesanan laundry (Milestone 06B).
 class CustomerBookingController extends GetxController {
-  CustomerBookingController({CustomerDemoService? demoService})
-      : _demoService = demoService ?? const CustomerDemoService();
+  CustomerBookingController({required ServiceRepository serviceRepository})
+      : _serviceRepository = serviceRepository;
 
-  final CustomerDemoService _demoService;
+  final ServiceRepository _serviceRepository;
 
   final TextEditingController weightController = TextEditingController();
   final TextEditingController notesController = TextEditingController();
 
   final RxList<LaundryServiceModel> services = <LaundryServiceModel>[].obs;
+  final RxBool isLoadingServices = true.obs;
+  final RxString servicesError = ''.obs;
   final Rxn<LaundryServiceModel> selectedService = Rxn<LaundryServiceModel>();
   final RxDouble parsedWeight = 0.0.obs;
   final RxString formError = ''.obs;
 
+  StreamSubscription<List<LaundryServiceModel>>? _servicesSubscription;
+
   @override
   void onInit() {
     super.onInit();
-    services.assignAll(_demoService.getDemoServices());
+    subscribeActiveServices();
   }
 
   @override
   void onClose() {
+    _servicesSubscription?.cancel();
+    _servicesSubscription = null;
     weightController.dispose();
     notesController.dispose();
     super.onClose();
+  }
+
+  /// Memulai stream layanan aktif dari Firestore dengan pencegahan listener ganda.
+  void subscribeActiveServices() {
+    _servicesSubscription?.cancel();
+    isLoadingServices.value = true;
+    servicesError.value = '';
+
+    _servicesSubscription = _serviceRepository.watchActiveServices().listen(
+      (items) {
+        services.assignAll(items);
+        if (selectedService.value != null &&
+            !items.any((s) => s.id == selectedService.value!.id)) {
+          selectedService.value = null;
+        }
+        isLoadingServices.value = false;
+        servicesError.value = '';
+      },
+      onError: (Object error) {
+        isLoadingServices.value = false;
+        servicesError.value = error is ServiceFailure
+            ? error.message
+            : 'Gagal memuat layanan laundry.';
+      },
+    );
   }
 
   /// Menghitung estimasi biaya (harga per kg × berat) secara terpusat.

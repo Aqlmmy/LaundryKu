@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 
+import '../../data/repositories/service_repository.dart';
 import '../../data/services/auth_service.dart';
 import '../../data/services/firebase_service.dart';
 import '../../data/services/user_profile_service.dart';
@@ -14,6 +15,10 @@ class InitialBinding extends Bindings {
     );
     Get.lazyPut<UserProfileService>(
       () => UserProfileService(firebaseService: Get.find<FirebaseService>()),
+      fenix: true,
+    );
+    Get.lazyPut<ServiceRepository>(
+      () => ServiceRepository(firebaseService: Get.find<FirebaseService>()),
       fenix: true,
     );
   }

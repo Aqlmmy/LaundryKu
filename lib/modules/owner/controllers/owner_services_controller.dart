@@ -1,119 +1,181 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../data/models/laundry_service_model.dart';
-import '../../../data/services/owner_demo_service.dart';
+import '../../../data/repositories/service_repository.dart';
 
-/// Controller CRUD lokal sementara untuk manajemen layanan Owner (Milestone 05).
+/// Controller CRUD Cloud Firestore untuk manajemen layanan Owner (Milestone 06B).
 class OwnerServicesController extends GetxController {
-  OwnerServicesController({OwnerDemoService? demoService})
-      : _demoService = demoService ?? const OwnerDemoService();
+  OwnerServicesController({required ServiceRepository serviceRepository})
+      : _serviceRepository = serviceRepository;
 
-  final OwnerDemoService _demoService;
+  final ServiceRepository _serviceRepository;
 
   final RxList<LaundryServiceModel> services = <LaundryServiceModel>[].obs;
-  final RxBool isDemoData = true.obs;
+  final RxBool isLoading = true.obs;
+  final RxBool isSubmitting = false.obs;
+  final RxString errorMessage = ''.obs;
+
+  StreamSubscription<List<LaundryServiceModel>>? _servicesSubscription;
 
   @override
   void onInit() {
     super.onInit();
-    services.assignAll(_demoService.getDemoServices());
+    subscribeServices();
+  }
+
+  @override
+  void onClose() {
+    _servicesSubscription?.cancel();
+    _servicesSubscription = null;
+    super.onClose();
+  }
+
+  /// Memulai stream layanan dari Firestore dengan pencegahan listener ganda.
+  void subscribeServices() {
+    _servicesSubscription?.cancel();
+    isLoading.value = true;
+    errorMessage.value = '';
+
+    _servicesSubscription = _serviceRepository.watchAllServices().listen(
+      (items) {
+        services.assignAll(items);
+        isLoading.value = false;
+        errorMessage.value = '';
+      },
+      onError: (Object error) {
+        isLoading.value = false;
+        errorMessage.value = error is ServiceFailure
+            ? error.message
+            : 'Gagal memuat daftar layanan.';
+      },
+    );
   }
 
   String? validateServiceForm({
     required String name,
     required String rawPrice,
-    required String duration,
+    required String rawEstimatedDays,
   }) {
     if (name.trim().isEmpty) {
       return 'Nama layanan wajib diisi.';
     }
     final price = int.tryParse(rawPrice.trim());
     if (price == null || price <= 0) {
-      return 'Harga per kg harus berupa angka lebih dari 0.';
+      return 'Harga per kg harus lebih besar dari 0.';
     }
-    if (duration.trim().isEmpty) {
-      return 'Estimasi pengerjaan wajib diisi.';
+    final days = int.tryParse(rawEstimatedDays.trim());
+    if (days == null || days <= 0) {
+      return 'Estimasi hari pengerjaan harus lebih besar dari 0.';
     }
     return null;
   }
 
-  void addService({
+  Future<bool> addService({
     required String name,
     required String description,
     required int pricePerKg,
-    required String estimatedDuration,
-  }) {
-    final newService = LaundryServiceModel(
-      id: 'demo_srv_${DateTime.now().millisecondsSinceEpoch}',
-      name: name.trim(),
-      description: description.trim().isEmpty
-          ? 'Layanan laundry berkualitas.'
-          : description.trim(),
-      pricePerKg: pricePerKg,
-      estimatedDuration: estimatedDuration.trim(),
-      icon: Icons.local_laundry_service_rounded,
-      isActive: true,
-    );
-    services.insert(0, newService);
-    _showDemoFeedback(
-      'Layanan "${newService.name}" ditambahkan (simulasi lokal).',
-    );
+    required int estimatedDays,
+  }) async {
+    isSubmitting.value = true;
+    try {
+      await _serviceRepository.addService(
+        name: name,
+        description: description,
+        pricePerKg: pricePerKg,
+        estimatedDays: estimatedDays,
+      );
+      isSubmitting.value = false;
+      _showFeedback(
+        title: 'Berhasil',
+        message: 'Layanan "${name.trim()}" berhasil ditambahkan.',
+      );
+      return true;
+    } on ServiceFailure catch (e) {
+      isSubmitting.value = false;
+      _showFeedback(title: 'Gagal', message: e.message, isError: true);
+      return false;
+    }
   }
 
-  void updateService({
+  Future<bool> updateService({
     required String id,
     required String name,
     required String description,
     required int pricePerKg,
-    required String estimatedDuration,
+    required int estimatedDays,
+  }) async {
+    isSubmitting.value = true;
+    try {
+      await _serviceRepository.updateService(
+        id: id,
+        name: name,
+        description: description,
+        pricePerKg: pricePerKg,
+        estimatedDays: estimatedDays,
+      );
+      isSubmitting.value = false;
+      _showFeedback(
+        title: 'Berhasil',
+        message: 'Layanan "${name.trim()}" berhasil diperbarui.',
+      );
+      return true;
+    } on ServiceFailure catch (e) {
+      isSubmitting.value = false;
+      _showFeedback(title: 'Gagal', message: e.message, isError: true);
+      return false;
+    }
+  }
+
+  Future<void> deleteService(String id, {String? name}) async {
+    isSubmitting.value = true;
+    try {
+      await _serviceRepository.deleteService(id);
+      isSubmitting.value = false;
+      _showFeedback(
+        title: 'Berhasil',
+        message: name != null
+            ? 'Layanan "$name" berhasil dihapus.'
+            : 'Layanan berhasil dihapus.',
+      );
+    } on ServiceFailure catch (e) {
+      isSubmitting.value = false;
+      _showFeedback(title: 'Gagal', message: e.message, isError: true);
+    }
+  }
+
+  Future<void> toggleServiceActive(LaundryServiceModel service) async {
+    final nextActive = !service.isActive;
+    try {
+      await _serviceRepository.toggleServiceActive(
+        id: service.id,
+        isActive: nextActive,
+      );
+      _showFeedback(
+        title: 'Status Diperbarui',
+        message:
+            'Layanan "${service.name}" ${nextActive ? 'diaktifkan' : 'dinonaktifkan'}.',
+      );
+    } on ServiceFailure catch (e) {
+      _showFeedback(title: 'Gagal', message: e.message, isError: true);
+    }
+  }
+
+  void _showFeedback({
+    required String title,
+    required String message,
+    bool isError = false,
   }) {
-    final index = services.indexWhere((s) => s.id == id);
-    if (index == -1) return;
-
-    final updated = services[index].copyWith(
-      name: name.trim(),
-      description: description.trim().isEmpty
-          ? 'Layanan laundry berkualitas.'
-          : description.trim(),
-      pricePerKg: pricePerKg,
-      estimatedDuration: estimatedDuration.trim(),
-    );
-    services[index] = updated;
-    _showDemoFeedback(
-      'Layanan "${updated.name}" diperbarui (simulasi lokal).',
-    );
-  }
-
-  void deleteService(String id) {
-    final index = services.indexWhere((s) => s.id == id);
-    if (index == -1) return;
-    final removed = services.removeAt(index);
-    _showDemoFeedback(
-      'Layanan "${removed.name}" dihapus (simulasi lokal).',
-    );
-  }
-
-  void toggleServiceActive(String id) {
-    final index = services.indexWhere((s) => s.id == id);
-    if (index == -1) return;
-    final current = services[index];
-    final nextActive = !current.isActive;
-    services[index] = current.copyWith(isActive: nextActive);
-    _showDemoFeedback(
-      'Layanan "${current.name}" ${nextActive ? 'diaktifkan' : 'dinonaktifkan'} (simulasi lokal).',
-    );
-  }
-
-  void _showDemoFeedback(String message) {
     if (Get.context == null) return;
     Get.snackbar(
-      'Perubahan Demo',
+      title,
       message,
       snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: AppColors.primaryLight,
-      colorText: AppColors.primaryDark,
+      backgroundColor: isError ? AppColors.surface : AppColors.primaryLight,
+      colorText: isError ? AppColors.danger : AppColors.primaryDark,
       margin: const EdgeInsets.all(16),
     );
   }
