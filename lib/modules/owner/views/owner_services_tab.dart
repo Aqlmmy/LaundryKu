@@ -6,6 +6,7 @@ import '../../../data/models/laundry_service_model.dart';
 import '../../../shared/helpers/formatters.dart';
 import '../../../shared/widgets/empty_state_card.dart';
 import '../../../shared/widgets/laundry_card.dart';
+import '../../../shared/widgets/offline_cache_banner.dart';
 import '../controllers/owner_services_controller.dart';
 import 'owner_service_form_dialog.dart';
 
@@ -105,127 +106,133 @@ class OwnerServicesTab extends GetView<OwnerServicesController> {
                   }
 
                   return Column(
-                    children: controller.services.map((service) {
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: LaundryCard(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      service.name,
-                                      style: const TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w600,
-                                        color: AppColors.textPrimary,
+                    children: [
+                      if (controller.isOfflineCache.value)
+                        OfflineCacheBanner(
+                          onRetry: controller.subscribeServices,
+                        ),
+                      ...controller.services.map((service) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: LaundryCard(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        service.name,
+                                        style: const TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.textPrimary,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: service.isActive
-                                          ? AppColors.success
-                                              .withValues(alpha: 0.14)
-                                          : AppColors.border,
-                                      borderRadius: BorderRadius.circular(20),
-                                    ),
-                                    child: Text(
-                                      service.isActive ? 'Aktif' : 'Nonaktif',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
                                         color: service.isActive
                                             ? AppColors.success
-                                            : AppColors.textSecondary,
+                                                .withValues(alpha: 0.14)
+                                            : AppColors.border,
+                                        borderRadius: BorderRadius.circular(20),
                                       ),
+                                      child: Text(
+                                        service.isActive ? 'Aktif' : 'Nonaktif',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: service.isActive
+                                              ? AppColors.success
+                                              : AppColors.textSecondary,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                if (service.description.isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    service.description,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.textSecondary,
                                     ),
                                   ),
                                 ],
-                              ),
-                              if (service.description.isNotEmpty) ...[
-                                const SizedBox(height: 4),
+                                const SizedBox(height: 8),
                                 Text(
-                                  service.description,
+                                  '${Formatters.rupiah(service.pricePerKg)}/kg • Est. ${service.estimatedDuration}',
                                   style: const TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.textSecondary,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.primary,
                                   ),
+                                ),
+                                const Divider(
+                                    height: 20, color: AppColors.border),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Switch(
+                                          value: service.isActive,
+                                          activeThumbColor: AppColors.primary,
+                                          onChanged: (_) => controller
+                                              .toggleServiceActive(service),
+                                        ),
+                                        const Text(
+                                          'Status',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: AppColors.textSecondary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    Row(
+                                      children: [
+                                        IconButton(
+                                          onPressed: () =>
+                                              OwnerServiceFormDialog.show(
+                                            context,
+                                            existingService: service,
+                                          ),
+                                          tooltip: 'Edit layanan',
+                                          icon: const Icon(
+                                            Icons.edit_outlined,
+                                            color: AppColors.primary,
+                                          ),
+                                        ),
+                                        IconButton(
+                                          onPressed: () => _confirmDelete(
+                                            context,
+                                            service,
+                                          ),
+                                          tooltip: 'Hapus layanan',
+                                          icon: const Icon(
+                                            Icons.delete_outline_rounded,
+                                            color: AppColors.danger,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
                                 ),
                               ],
-                              const SizedBox(height: 8),
-                              Text(
-                                '${Formatters.rupiah(service.pricePerKg)}/kg • Est. ${service.estimatedDuration}',
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                              const Divider(
-                                  height: 20, color: AppColors.border),
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Switch(
-                                        value: service.isActive,
-                                        activeThumbColor: AppColors.primary,
-                                        onChanged: (_) => controller
-                                            .toggleServiceActive(service),
-                                      ),
-                                      const Text(
-                                        'Status',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: AppColors.textSecondary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  Row(
-                                    children: [
-                                      IconButton(
-                                        onPressed: () =>
-                                            OwnerServiceFormDialog.show(
-                                          context,
-                                          existingService: service,
-                                        ),
-                                        tooltip: 'Edit layanan',
-                                        icon: const Icon(
-                                          Icons.edit_outlined,
-                                          color: AppColors.primary,
-                                        ),
-                                      ),
-                                      IconButton(
-                                        onPressed: () => _confirmDelete(
-                                          context,
-                                          service,
-                                        ),
-                                        tooltip: 'Hapus layanan',
-                                        icon: const Icon(
-                                          Icons.delete_outline_rounded,
-                                          color: AppColors.danger,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ],
+                            ),
                           ),
-                        ),
-                      );
-                    }).toList(),
+                        );
+                      }),
+                    ],
                   );
                 }),
               ],

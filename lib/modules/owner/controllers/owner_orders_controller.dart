@@ -26,6 +26,7 @@ class OwnerOrdersController extends GetxController {
   final RxBool isLoading = true.obs;
   final RxBool isSubmitting = false.obs;
   final RxString errorMessage = ''.obs;
+  final RxBool isOfflineCache = false.obs;
   final RxString searchQuery = ''.obs;
   final Rxn<OrderStatus> selectedStatusFilter = Rxn<OrderStatus>();
 
@@ -64,12 +65,21 @@ class OwnerOrdersController extends GetxController {
         orders.assignAll(items);
         isLoading.value = false;
         errorMessage.value = '';
+        isOfflineCache.value = false;
       },
-      onError: (Object error) {
+      onError: (Object error) async {
+        final cached = await _orderRepository.getCachedOwnerOrders();
         isLoading.value = false;
-        errorMessage.value = error is OrderFailure
-            ? error.message
-            : 'Gagal memuat daftar pesanan.';
+        if (cached.isNotEmpty) {
+          orders.assignAll(cached);
+          isOfflineCache.value = true;
+          errorMessage.value = '';
+        } else {
+          isOfflineCache.value = false;
+          errorMessage.value = error is OrderFailure
+              ? error.message
+              : 'Gagal memuat daftar pesanan.';
+        }
       },
     );
   }

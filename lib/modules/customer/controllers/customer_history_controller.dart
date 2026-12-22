@@ -20,6 +20,7 @@ class CustomerHistoryController extends GetxController {
   final RxList<OrderModel> historyOrders = <OrderModel>[].obs;
   final RxBool isLoading = true.obs;
   final RxString errorMessage = ''.obs;
+  final RxBool isOfflineCache = false.obs;
 
   StreamSubscription<List<OrderModel>>? _ordersSubscription;
 
@@ -63,12 +64,21 @@ class CustomerHistoryController extends GetxController {
         historyOrders.assignAll(items);
         isLoading.value = false;
         errorMessage.value = '';
+        isOfflineCache.value = false;
       },
-      onError: (Object error) {
+      onError: (Object error) async {
+        final cached = await _orderRepository.getCachedCustomerOrders(uid);
         isLoading.value = false;
-        errorMessage.value = error is OrderFailure
-            ? error.message
-            : 'Gagal memuat riwayat pesanan.';
+        if (cached.isNotEmpty) {
+          historyOrders.assignAll(cached);
+          isOfflineCache.value = true;
+          errorMessage.value = '';
+        } else {
+          isOfflineCache.value = false;
+          errorMessage.value = error is OrderFailure
+              ? error.message
+              : 'Gagal memuat riwayat pesanan.';
+        }
       },
     );
   }

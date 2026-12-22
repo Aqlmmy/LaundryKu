@@ -180,5 +180,62 @@ void main() {
       authController.onClose();
       fakeOrderRepo.dispose();
     });
+
+    test('falls back to cached orders when Firestore fails and resyncs online',
+        () async {
+      final cachedOrder = OrderModel(
+        id: 'ord_cached_1',
+        orderNumber: 'LK-CACHE1',
+        customerId: 'cust_1',
+        serviceId: 'srv_1',
+        serviceName: 'Cuci Kering',
+        pricePerKg: 6000,
+        estimatedWeight: 2.0,
+        estimatedPrice: 12000,
+        notes: '',
+        orderStatus: OrderStatus.washing,
+        paymentStatus: PaymentStatus.unpaid,
+        createdAt: DateTime(2026, 12, 23, 10, 0),
+      );
+      final fakeOrderRepo = FakeOrderRepository(
+        cachedOrders: [cachedOrder],
+        emitError: const OrderFailure('Offline'),
+      );
+      final authController = AuthController(
+        authService: AuthService(),
+        userProfileService: UserProfileService(),
+      );
+      authController.currentUserProfile.value = UserModel(
+        uid: 'cust_1',
+        name: 'Siti',
+        phoneNumber: '+6281234567890',
+        role: UserRole.customer,
+        createdAt: DateTime(2026, 12, 23),
+      );
+
+      final tracking = CustomerTrackingController(
+        orderRepository: fakeOrderRepo,
+        authController: authController,
+      );
+      tracking.onInit();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(tracking.isOfflineCache.value, isTrue);
+      expect(tracking.errorMessage.value, isEmpty);
+      expect(tracking.activeOrders.length, 1);
+      expect(tracking.activeOrders.first.orderNumber, 'LK-CACHE1');
+
+      // Simulasi koneksi kembali tersedia dan sinkron ulang
+      fakeOrderRepo.emitError = null;
+      tracking.subscribeActiveOrders();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(tracking.isOfflineCache.value, isFalse);
+      expect(tracking.activeOrders.first.orderNumber, 'LK-ORD101');
+
+      tracking.onClose();
+      authController.onClose();
+      fakeOrderRepo.dispose();
+    });
   });
 }

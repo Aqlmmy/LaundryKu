@@ -7,6 +7,7 @@ import '../models/laundry_service_model.dart';
 import '../models/order_model.dart';
 import '../models/order_status_log_model.dart';
 import '../services/firebase_service.dart';
+import '../services/local_database_service.dart';
 import 'service_repository.dart';
 
 /// Exception khusus operasi koleksi pesanan Firestore dengan pesan ramah pengguna.
@@ -24,14 +25,17 @@ class OrderRepository {
   OrderRepository({
     FirebaseService? firebaseService,
     FirebaseFirestore? firestore,
+    LocalDatabaseService? localDatabaseService,
   })  : _firebaseService = firebaseService ?? FirebaseService(),
-        _firestoreOverride = firestore;
+        _firestoreOverride = firestore,
+        _localDb = localDatabaseService;
 
   static const String ordersCollection = 'orders';
   static const String statusLogsSubcollection = 'order_status_logs';
 
   final FirebaseService _firebaseService;
   final FirebaseFirestore? _firestoreOverride;
+  final LocalDatabaseService? _localDb;
 
   FirebaseFirestore get _firestore =>
       _firestoreOverride ?? FirebaseFirestore.instance;
@@ -152,7 +156,9 @@ class OrderRepository {
       final items =
           snapshot.docs.map(OrderModel.fromFirestore).toList(growable: true);
       items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      return List<OrderModel>.unmodifiable(items);
+      final result = List<OrderModel>.unmodifiable(items);
+      _cacheCustomerOrdersSafely(customerId.trim(), result);
+      return result;
     }).transform(
       StreamTransformer.fromHandlers(
         handleError: (error, stackTrace, sink) {
@@ -184,12 +190,12 @@ class OrderRepository {
     return _ordersCollection
         .orderBy('createdAt', descending: true)
         .snapshots()
-        .map(
-          (snapshot) => snapshot.docs
-              .map(OrderModel.fromFirestore)
-              .toList(growable: false),
-        )
-        .transform(
+        .map((snapshot) {
+      final items =
+          snapshot.docs.map(OrderModel.fromFirestore).toList(growable: false);
+      _cacheOwnerOrdersSafely(items);
+      return items;
+    }).transform(
       StreamTransformer.fromHandlers(
         handleError: (error, stackTrace, sink) {
           sink.addError(_toOrderFailure(error));
@@ -378,6 +384,56 @@ class OrderRepository {
           sink.addError(_toOrderFailure(error));
         },
       ),
+    );
+  }
+
+  /// Membaca cache pesanan Customer dari SQLite terisolasi per [customerId].
+  Future<List<OrderModel>> getCachedCustomerOrders(
+    String customerId, {
+    bool activeOnly = false,
+  }) async {
+    final db = _localDb;
+    if (db == null) return const <OrderModel>[];
+    try {
+      return await db.getCachedCustomerOrders(
+        customerId,
+        activeOnly: activeOnly,
+      );
+    } catch (e) {
+      debugPrint('OrderRepository.getCachedCustomerOrders error: $e');
+      return const <OrderModel>[];
+    }
+  }
+
+  /// Membaca cache pesanan Owner dari SQLite dalam scope Owner.
+  Future<List<OrderModel>> getCachedOwnerOrders() async {
+    final db = _localDb;
+    if (db == null) return const <OrderModel>[];
+    try {
+      return await db.getCachedOwnerOrders();
+    } catch (e) {
+      debugPrint('OrderRepository.getCachedOwnerOrders error: $e');
+      return const <OrderModel>[];
+    }
+  }
+
+  void _cacheCustomerOrdersSafely(String customerId, List<OrderModel> orders) {
+    final db = _localDb;
+    if (db == null) return;
+    unawaited(
+      db.saveCustomerOrders(customerId, orders).catchError((e) {
+        debugPrint('OrderRepository.saveCustomerOrders error: $e');
+      }),
+    );
+  }
+
+  void _cacheOwnerOrdersSafely(List<OrderModel> orders) {
+    final db = _localDb;
+    if (db == null) return;
+    unawaited(
+      db.saveOwnerOrders(orders).catchError((e) {
+        debugPrint('OrderRepository.saveOwnerOrders error: $e');
+      }),
     );
   }
 

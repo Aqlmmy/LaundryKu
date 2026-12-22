@@ -7,9 +7,10 @@ import 'package:laundryku/data/repositories/service_repository.dart';
 class FakeServiceRepository extends ServiceRepository {
   FakeServiceRepository({
     List<LaundryServiceModel>? initialServices,
+    List<LaundryServiceModel>? cachedServices,
     this.emitError,
     this.delayEmission = false,
-  }) : _items = List<LaundryServiceModel>.from(
+  })  : _items = List<LaundryServiceModel>.from(
           initialServices ??
               const [
                 LaundryServiceModel(
@@ -31,10 +32,14 @@ class FakeServiceRepository extends ServiceRepository {
                   iconKey: 'bed',
                 ),
               ],
+        ),
+        _cachedItems = List<LaundryServiceModel>.from(
+          cachedServices ?? const [],
         );
 
   final List<LaundryServiceModel> _items;
-  final ServiceFailure? emitError;
+  final List<LaundryServiceModel> _cachedItems;
+  ServiceFailure? emitError;
   final bool delayEmission;
 
   final StreamController<List<LaundryServiceModel>> _allController =
@@ -150,6 +155,18 @@ class FakeServiceRepository extends ServiceRepository {
     if (index == -1) return;
     _items[index] = _items[index].copyWith(isActive: isActive);
     _notify();
+  }
+
+  @override
+  Future<List<LaundryServiceModel>> getCachedServices({
+    bool activeOnly = false,
+  }) async {
+    if (!activeOnly) {
+      return List<LaundryServiceModel>.unmodifiable(_cachedItems);
+    }
+    return List<LaundryServiceModel>.unmodifiable(
+      _cachedItems.where((s) => s.isActive),
+    );
   }
 
   void dispose() {

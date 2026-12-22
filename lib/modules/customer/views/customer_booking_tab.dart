@@ -6,6 +6,7 @@ import '../../../app/theme/app_colors.dart';
 import '../../../shared/helpers/formatters.dart';
 import '../../../shared/widgets/empty_state_card.dart';
 import '../../../shared/widgets/laundry_card.dart';
+import '../../../shared/widgets/offline_cache_banner.dart';
 import '../controllers/customer_booking_controller.dart';
 import '../controllers/customer_main_controller.dart';
 
@@ -107,94 +108,100 @@ class CustomerBookingTab extends GetView<CustomerBookingController> {
 
                   final selectedId = controller.selectedService.value?.id;
                   return Column(
-                    children: controller.services.map((service) {
-                      final isSelected = service.id == selectedId;
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: InkWell(
-                          onTap: () => controller.selectService(service),
-                          borderRadius: BorderRadius.circular(18),
-                          child: Container(
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? AppColors.primaryLight
-                                  : AppColors.surface,
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(
+                    children: [
+                      if (controller.isOfflineServices.value)
+                        OfflineCacheBanner(
+                          onRetry: controller.subscribeActiveServices,
+                        ),
+                      ...controller.services.map((service) {
+                        final isSelected = service.id == selectedId;
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: InkWell(
+                            onTap: () => controller.selectService(service),
+                            borderRadius: BorderRadius.circular(18),
+                            child: Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
                                 color: isSelected
-                                    ? AppColors.primary
-                                    : AppColors.border,
-                                width: isSelected ? 1.5 : 1,
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 44,
-                                  height: 44,
-                                  decoration: BoxDecoration(
-                                    color: isSelected
-                                        ? AppColors.surface
-                                        : AppColors.primaryLight,
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Icon(
-                                    service.icon,
-                                    color: AppColors.primary,
-                                    size: 22,
-                                  ),
+                                    ? AppColors.primaryLight
+                                    : AppColors.surface,
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(
+                                  color: isSelected
+                                      ? AppColors.primary
+                                      : AppColors.border,
+                                  width: isSelected ? 1.5 : 1,
                                 ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        service.name,
-                                        style: const TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w600,
-                                          color: AppColors.textPrimary,
-                                        ),
-                                      ),
-                                      if (service.description.isNotEmpty) ...[
-                                        const SizedBox(height: 2),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 44,
+                                    height: 44,
+                                    decoration: BoxDecoration(
+                                      color: isSelected
+                                          ? AppColors.surface
+                                          : AppColors.primaryLight,
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Icon(
+                                      service.icon,
+                                      color: AppColors.primary,
+                                      size: 22,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
                                         Text(
-                                          service.description,
+                                          service.name,
+                                          style: const TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.textPrimary,
+                                          ),
+                                        ),
+                                        if (service.description.isNotEmpty) ...[
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            service.description,
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: AppColors.textSecondary,
+                                            ),
+                                          ),
+                                        ],
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          '${Formatters.rupiah(service.pricePerKg)}/kg • Est. ${service.estimatedDuration}',
                                           style: const TextStyle(
                                             fontSize: 12,
-                                            color: AppColors.textSecondary,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.primaryDark,
                                           ),
                                         ),
                                       ],
-                                      const SizedBox(height: 6),
-                                      Text(
-                                        '${Formatters.rupiah(service.pricePerKg)}/kg • Est. ${service.estimatedDuration}',
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: AppColors.primaryDark,
-                                        ),
-                                      ),
-                                    ],
+                                    ),
                                   ),
-                                ),
-                                Icon(
-                                  isSelected
-                                      ? Icons.check_circle_rounded
-                                      : Icons.radio_button_unchecked_rounded,
-                                  color: isSelected
-                                      ? AppColors.primary
-                                      : AppColors.textSecondary,
-                                ),
-                              ],
+                                  Icon(
+                                    isSelected
+                                        ? Icons.check_circle_rounded
+                                        : Icons.radio_button_unchecked_rounded,
+                                    color: isSelected
+                                        ? AppColors.primary
+                                        : AppColors.textSecondary,
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                      );
-                    }).toList(),
+                        );
+                      }),
+                    ],
                   );
                 }),
                 const SizedBox(height: 14),

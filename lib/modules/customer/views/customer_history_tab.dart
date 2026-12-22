@@ -5,6 +5,7 @@ import '../../../app/theme/app_colors.dart';
 import '../../../shared/helpers/formatters.dart';
 import '../../../shared/widgets/empty_state_card.dart';
 import '../../../shared/widgets/laundry_card.dart';
+import '../../../shared/widgets/offline_cache_banner.dart';
 import '../../../shared/widgets/order_detail_sheet.dart';
 import '../../../shared/widgets/order_status_badge.dart';
 import '../controllers/customer_history_controller.dart';
@@ -91,84 +92,91 @@ class CustomerHistoryTab extends GetView<CustomerHistoryController> {
                   }
 
                   return Column(
-                    children: controller.historyOrders.map((order) {
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: InkWell(
-                          onTap: () => OrderDetailSheet.show(context, order),
-                          borderRadius: BorderRadius.circular(18),
-                          child: LaundryCard(
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        order.serviceName,
-                                        style: const TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w600,
-                                          color: AppColors.textPrimary,
+                    children: [
+                      if (controller.isOfflineCache.value)
+                        OfflineCacheBanner(
+                          onRetry: controller.subscribeHistoryOrders,
+                        ),
+                      ...controller.historyOrders.map((order) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: InkWell(
+                            onTap: () => OrderDetailSheet.show(context, order),
+                            borderRadius: BorderRadius.circular(18),
+                            child: LaundryCard(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          order.serviceName,
+                                          style: const TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.textPrimary,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                    const Icon(
-                                      Icons.chevron_right_rounded,
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  '${order.orderNumber} • ${Formatters.dateTime(order.createdAt)}',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      'Berat: ${Formatters.weightKg(order.weightKg)}',
-                                      style: const TextStyle(
-                                        fontSize: 13,
+                                      const Icon(
+                                        Icons.chevron_right_rounded,
                                         color: AppColors.textSecondary,
                                       ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '${order.orderNumber} • ${Formatters.dateTime(order.createdAt)}',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.textSecondary,
                                     ),
-                                    Text(
-                                      Formatters.rupiah(order.estimatedCost),
-                                      style: const TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.bold,
-                                        color: AppColors.primary,
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        'Berat: ${Formatters.weightKg(order.weightKg)}',
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          color: AppColors.textSecondary,
+                                        ),
                                       ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 10),
-                                Wrap(
-                                  spacing: 8,
-                                  runSpacing: 6,
-                                  children: [
-                                    OrderStatusBadge(status: order.orderStatus),
-                                    PaymentStatusBadge(
-                                      status: order.paymentStatus,
-                                    ),
-                                  ],
-                                ),
-                              ],
+                                      Text(
+                                        Formatters.rupiah(order.estimatedCost),
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.bold,
+                                          color: AppColors.primary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 6,
+                                    children: [
+                                      OrderStatusBadge(
+                                          status: order.orderStatus),
+                                      PaymentStatusBadge(
+                                        status: order.paymentStatus,
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                      );
-                    }).toList(),
+                        );
+                      }),
+                    ],
                   );
                 }),
               ],

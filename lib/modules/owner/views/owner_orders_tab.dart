@@ -6,6 +6,7 @@ import '../../../data/models/order_model.dart';
 import '../../../shared/helpers/formatters.dart';
 import '../../../shared/widgets/empty_state_card.dart';
 import '../../../shared/widgets/laundry_card.dart';
+import '../../../shared/widgets/offline_cache_banner.dart';
 import '../../../shared/widgets/order_status_badge.dart';
 import '../controllers/owner_orders_controller.dart';
 import 'owner_order_detail_sheet.dart';
@@ -74,6 +75,22 @@ class OwnerOrdersTab extends GetView<OwnerOrdersController> {
             }),
           ),
           const SizedBox(height: 8),
+          Obx(() {
+            if (!controller.isOfflineCache.value) {
+              return const SizedBox.shrink();
+            }
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 580),
+                  child: OfflineCacheBanner(
+                    onRetry: controller.subscribeOrders,
+                  ),
+                ),
+              ),
+            );
+          }),
           Expanded(
             child: Obx(() {
               if (controller.isLoading.value) {

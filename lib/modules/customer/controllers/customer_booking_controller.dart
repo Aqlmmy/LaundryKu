@@ -28,6 +28,7 @@ class CustomerBookingController extends GetxController {
   final RxList<LaundryServiceModel> services = <LaundryServiceModel>[].obs;
   final RxBool isLoadingServices = true.obs;
   final RxString servicesError = ''.obs;
+  final RxBool isOfflineServices = false.obs;
   final Rxn<LaundryServiceModel> selectedService = Rxn<LaundryServiceModel>();
   final RxDouble parsedWeight = 0.0.obs;
   final RxString formError = ''.obs;
@@ -69,12 +70,22 @@ class CustomerBookingController extends GetxController {
         }
         isLoadingServices.value = false;
         servicesError.value = '';
+        isOfflineServices.value = false;
       },
-      onError: (Object error) {
+      onError: (Object error) async {
+        final cached =
+            await _serviceRepository.getCachedServices(activeOnly: true);
         isLoadingServices.value = false;
-        servicesError.value = error is ServiceFailure
-            ? error.message
-            : 'Gagal memuat layanan laundry.';
+        if (cached.isNotEmpty) {
+          services.assignAll(cached);
+          isOfflineServices.value = true;
+          servicesError.value = '';
+        } else {
+          isOfflineServices.value = false;
+          servicesError.value = error is ServiceFailure
+              ? error.message
+              : 'Gagal memuat layanan laundry.';
+        }
       },
     );
   }

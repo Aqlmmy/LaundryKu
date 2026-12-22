@@ -8,8 +8,9 @@ import 'package:laundryku/data/repositories/order_repository.dart';
 class FakeOrderRepository extends OrderRepository {
   FakeOrderRepository({
     List<OrderModel>? initialOrders,
+    List<OrderModel>? cachedOrders,
     this.emitError,
-  }) : _orders = List<OrderModel>.from(
+  })  : _orders = List<OrderModel>.from(
           initialOrders ??
               [
                 OrderModel(
@@ -66,10 +67,12 @@ class FakeOrderRepository extends OrderRepository {
                   estimatedCompletion: DateTime(2026, 12, 25, 8, 0),
                 ),
               ],
-        );
+        ),
+        _cachedOrders = List<OrderModel>.from(cachedOrders ?? const []);
 
   final List<OrderModel> _orders;
-  final OrderFailure? emitError;
+  final List<OrderModel> _cachedOrders;
+  OrderFailure? emitError;
   final Map<String, List<OrderStatusLogModel>> _logs = {};
   int activeListenerCount = 0;
 
@@ -263,6 +266,23 @@ class FakeOrderRepository extends OrderRepository {
     return Stream.value(
       List<OrderStatusLogModel>.unmodifiable(_logs[orderId] ?? const []),
     );
+  }
+
+  @override
+  Future<List<OrderModel>> getCachedCustomerOrders(
+    String customerId, {
+    bool activeOnly = false,
+  }) async {
+    final filtered = _cachedOrders
+        .where((o) => o.customerId == customerId)
+        .where((o) => !activeOnly || o.orderStatus.isActiveForCustomer)
+        .toList(growable: false);
+    return List<OrderModel>.unmodifiable(filtered);
+  }
+
+  @override
+  Future<List<OrderModel>> getCachedOwnerOrders() async {
+    return List<OrderModel>.unmodifiable(_cachedOrders);
   }
 
   void dispose() {

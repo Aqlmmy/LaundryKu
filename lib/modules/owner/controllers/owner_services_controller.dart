@@ -18,6 +18,7 @@ class OwnerServicesController extends GetxController {
   final RxBool isLoading = true.obs;
   final RxBool isSubmitting = false.obs;
   final RxString errorMessage = ''.obs;
+  final RxBool isOfflineCache = false.obs;
 
   StreamSubscription<List<LaundryServiceModel>>? _servicesSubscription;
 
@@ -45,12 +46,21 @@ class OwnerServicesController extends GetxController {
         services.assignAll(items);
         isLoading.value = false;
         errorMessage.value = '';
+        isOfflineCache.value = false;
       },
-      onError: (Object error) {
+      onError: (Object error) async {
+        final cached = await _serviceRepository.getCachedServices();
         isLoading.value = false;
-        errorMessage.value = error is ServiceFailure
-            ? error.message
-            : 'Gagal memuat daftar layanan.';
+        if (cached.isNotEmpty) {
+          services.assignAll(cached);
+          isOfflineCache.value = true;
+          errorMessage.value = '';
+        } else {
+          isOfflineCache.value = false;
+          errorMessage.value = error is ServiceFailure
+              ? error.message
+              : 'Gagal memuat daftar layanan.';
+        }
       },
     );
   }

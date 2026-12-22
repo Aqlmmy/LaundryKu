@@ -31,6 +31,7 @@ class CustomerMainController extends GetxController {
       <LaundryServiceModel>[].obs;
   final RxBool isLoadingServices = true.obs;
   final RxString servicesError = ''.obs;
+  final RxBool isOfflineServices = false.obs;
 
   StreamSubscription<List<LaundryServiceModel>>? _servicesSubscription;
   StreamSubscription<List<OrderModel>>? _activeOrdersSubscription;
@@ -70,12 +71,22 @@ class CustomerMainController extends GetxController {
         activeServices.assignAll(items);
         isLoadingServices.value = false;
         servicesError.value = '';
+        isOfflineServices.value = false;
       },
-      onError: (Object error) {
+      onError: (Object error) async {
+        final cached =
+            await _serviceRepository.getCachedServices(activeOnly: true);
         isLoadingServices.value = false;
-        servicesError.value = error is ServiceFailure
-            ? error.message
-            : 'Gagal memuat daftar layanan.';
+        if (cached.isNotEmpty) {
+          activeServices.assignAll(cached);
+          isOfflineServices.value = true;
+          servicesError.value = '';
+        } else {
+          isOfflineServices.value = false;
+          servicesError.value = error is ServiceFailure
+              ? error.message
+              : 'Gagal memuat daftar layanan.';
+        }
       },
     );
   }
@@ -96,8 +107,15 @@ class CustomerMainController extends GetxController {
         activeOrders.assignAll(items);
         hasActiveOrder.value = items.isNotEmpty;
       },
-      onError: (_) {
-        // Error detail ditangani di tab Tracking agar Home tetap ringkas.
+      onError: (_) async {
+        final cached = await _orderRepository.getCachedCustomerOrders(
+          uid,
+          activeOnly: true,
+        );
+        if (cached.isNotEmpty) {
+          activeOrders.assignAll(cached);
+          hasActiveOrder.value = true;
+        }
       },
     );
   }

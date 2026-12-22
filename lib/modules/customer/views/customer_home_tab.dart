@@ -5,6 +5,7 @@ import '../../../app/constants/app_constants.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../shared/widgets/empty_state_card.dart';
 import '../../../shared/widgets/laundry_card.dart';
+import '../../../shared/widgets/offline_cache_banner.dart';
 import '../../../shared/widgets/order_status_badge.dart';
 import '../../auth/controllers/auth_controller.dart';
 import '../controllers/customer_main_controller.dart';
@@ -141,81 +142,85 @@ class CustomerHomeTab extends GetView<CustomerMainController> {
                   }
 
                   return Column(
-                    children: controller.activeServices
-                        .map(
-                          (service) => Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: LaundryCard(
-                              padding: const EdgeInsets.all(14),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 48,
-                                    height: 48,
-                                    decoration: BoxDecoration(
-                                      color: AppColors.primaryLight,
-                                      borderRadius: BorderRadius.circular(14),
-                                    ),
-                                    child: Icon(
-                                      service.icon,
-                                      color: AppColors.primary,
-                                      size: 24,
-                                    ),
+                    children: [
+                      if (controller.isOfflineServices.value)
+                        OfflineCacheBanner(
+                          onRetry: controller.subscribeActiveServices,
+                        ),
+                      ...controller.activeServices.map(
+                        (service) => Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: LaundryCard(
+                            padding: const EdgeInsets.all(14),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 48,
+                                  height: 48,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primaryLight,
+                                    borderRadius: BorderRadius.circular(14),
                                   ),
-                                  const SizedBox(width: 14),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
+                                  child: Icon(
+                                    service.icon,
+                                    color: AppColors.primary,
+                                    size: 24,
+                                  ),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        service.name,
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.textPrimary,
+                                        ),
+                                      ),
+                                      if (service.description.isNotEmpty) ...[
+                                        const SizedBox(height: 2),
                                         Text(
-                                          service.name,
+                                          service.description,
                                           style: const TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w600,
-                                            color: AppColors.textPrimary,
+                                            fontSize: 12,
+                                            color: AppColors.textSecondary,
                                           ),
                                         ),
-                                        if (service.description.isNotEmpty) ...[
-                                          const SizedBox(height: 2),
+                                      ],
+                                      const SizedBox(height: 6),
+                                      Row(
+                                        children: [
                                           Text(
-                                            service.description,
+                                            '${controller.formatRupiah(service.pricePerKg)}/kg',
+                                            style: const TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.bold,
+                                              color: AppColors.primary,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            '• Est. ${service.estimatedDuration}',
                                             style: const TextStyle(
                                               fontSize: 12,
                                               color: AppColors.textSecondary,
                                             ),
                                           ),
                                         ],
-                                        const SizedBox(height: 6),
-                                        Row(
-                                          children: [
-                                            Text(
-                                              '${controller.formatRupiah(service.pricePerKg)}/kg',
-                                              style: const TextStyle(
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.bold,
-                                                color: AppColors.primary,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 8),
-                                            Text(
-                                              '• Est. ${service.estimatedDuration}',
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                                color: AppColors.textSecondary,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
+                                      ),
+                                    ],
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           ),
-                        )
-                        .toList(),
+                        ),
+                      ),
+                    ],
                   );
                 }),
                 const SizedBox(height: 12),

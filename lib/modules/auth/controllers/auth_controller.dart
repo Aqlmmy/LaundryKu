@@ -8,6 +8,7 @@ import '../../../app/routes/app_routes.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../data/models/user_model.dart';
 import '../../../data/services/auth_service.dart';
+import '../../../data/services/local_database_service.dart';
 import '../../../data/services/user_profile_service.dart';
 import '../../../shared/helpers/validators.dart';
 import '../../customer/controllers/customer_booking_controller.dart';
@@ -238,6 +239,9 @@ class AuthController extends GetxController {
     try {
       await _authService.signOut();
       _clearSessionControllers();
+      if (Get.isRegistered<LocalDatabaseService>()) {
+        await Get.find<LocalDatabaseService>().clearAllCache();
+      }
       currentUserProfile.value = null;
       phoneController.clear();
       otpController.clear();

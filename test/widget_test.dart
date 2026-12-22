@@ -7,6 +7,7 @@ import 'package:laundryku/app/constants/app_constants.dart';
 import 'package:laundryku/app/routes/app_pages.dart';
 import 'package:laundryku/app/routes/app_routes.dart';
 import 'package:laundryku/app/theme/app_theme.dart';
+import 'package:laundryku/data/models/order_model.dart';
 import 'package:laundryku/data/models/user_model.dart';
 import 'package:laundryku/data/repositories/order_repository.dart';
 import 'package:laundryku/data/repositories/service_repository.dart';
@@ -552,5 +553,69 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Belum ada layanan'), findsOneWidget);
     emptyRepo.dispose();
+  });
+
+  testWidgets('Offline fallback displays cache banner in Customer Tracking',
+      (tester) async {
+    final fakeAuth = _FakeAuthService(loggedIn: true);
+    final profileService = UserProfileService();
+    final fakeServiceRepo = FakeServiceRepository();
+    final fakeOrderRepo = FakeOrderRepository(
+      emitError: const OrderFailure('Koneksi terputus'),
+      cachedOrders: [
+        OrderModel(
+          id: 'ord_cust_1',
+          orderNumber: 'LK-ORD101',
+          customerId: 'cust_1',
+          customerName: 'Siti',
+          customerPhone: '+6281234567890',
+          serviceId: 'srv_1',
+          serviceName: 'Cuci Kering Lipat',
+          pricePerKg: 6000,
+          estimatedWeight: 3.0,
+          estimatedPrice: 18000,
+          notes: '',
+          orderStatus: OrderStatus.pendingConfirmation,
+          paymentStatus: PaymentStatus.unpaid,
+          createdAt: DateTime(2026, 12, 23, 10, 0),
+        ),
+      ],
+    );
+    Get.put<AuthService>(fakeAuth);
+    Get.put<UserProfileService>(profileService);
+    Get.put<ServiceRepository>(fakeServiceRepo);
+    Get.put<OrderRepository>(fakeOrderRepo);
+    final controller = Get.put<AuthController>(
+      AuthController(
+        authService: fakeAuth,
+        userProfileService: profileService,
+      ),
+      permanent: true,
+    );
+    controller.currentUserProfile.value = UserModel(
+      uid: 'cust_1',
+      name: 'Siti',
+      phoneNumber: '+6281234567890',
+      role: UserRole.customer,
+      createdAt: DateTime(2026, 12, 23),
+    );
+
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.lightTheme,
+        initialRoute: AppRoutes.customerHome,
+        getPages: AppPages.pages,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Tracking'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Data tersimpan — Mode Offline'), findsOneWidget);
+    expect(find.text('LK-ORD101'), findsOneWidget);
+
+    fakeServiceRepo.dispose();
+    fakeOrderRepo.dispose();
   });
 }

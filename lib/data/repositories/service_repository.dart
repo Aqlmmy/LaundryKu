@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/laundry_service_model.dart';
 import '../services/firebase_service.dart';
+import '../services/local_database_service.dart';
 
 /// Exception khusus operasi koleksi layanan Firestore dengan pesan ramah pengguna.
 class ServiceFailure implements Exception {
@@ -21,13 +22,16 @@ class ServiceRepository {
   ServiceRepository({
     FirebaseService? firebaseService,
     FirebaseFirestore? firestore,
+    LocalDatabaseService? localDatabaseService,
   })  : _firebaseService = firebaseService ?? FirebaseService(),
-        _firestoreOverride = firestore;
+        _firestoreOverride = firestore,
+        _localDb = localDatabaseService;
 
   static const String servicesCollection = 'services';
 
   final FirebaseService _firebaseService;
   final FirebaseFirestore? _firestoreOverride;
+  final LocalDatabaseService? _localDb;
 
   FirebaseFirestore get _firestore =>
       _firestoreOverride ?? FirebaseFirestore.instance;
@@ -48,12 +52,13 @@ class ServiceRepository {
     return _collection
         .orderBy('createdAt', descending: true)
         .snapshots()
-        .map(
-          (snapshot) => snapshot.docs
-              .map(LaundryServiceModel.fromFirestore)
-              .toList(growable: false),
-        )
-        .transform(
+        .map((snapshot) {
+      final items = snapshot.docs
+          .map(LaundryServiceModel.fromFirestore)
+          .toList(growable: false);
+      _cacheServicesSafely(items, replaceExisting: true);
+      return items;
+    }).transform(
       StreamTransformer.fromHandlers(
         handleError: (error, stackTrace, sink) {
           sink.addError(_toServiceFailure(error));
@@ -81,7 +86,9 @@ class ServiceRepository {
           .toList(growable: true);
       items
           .sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-      return List<LaundryServiceModel>.unmodifiable(items);
+      final result = List<LaundryServiceModel>.unmodifiable(items);
+      _cacheServicesSafely(result, replaceExisting: true);
+      return result;
     }).transform(
       StreamTransformer.fromHandlers(
         handleError: (error, stackTrace, sink) {
@@ -179,6 +186,33 @@ class ServiceRepository {
         'Gagal mengubah status layanan. Silakan coba lagi.',
       );
     }
+  }
+
+  /// Membaca layanan tersimpan dari cache SQLite lokal.
+  Future<List<LaundryServiceModel>> getCachedServices({
+    bool activeOnly = false,
+  }) async {
+    final db = _localDb;
+    if (db == null) return const <LaundryServiceModel>[];
+    try {
+      return await db.getCachedServices(activeOnly: activeOnly);
+    } catch (e) {
+      debugPrint('ServiceRepository.getCachedServices error: $e');
+      return const <LaundryServiceModel>[];
+    }
+  }
+
+  void _cacheServicesSafely(
+    List<LaundryServiceModel> items, {
+    required bool replaceExisting,
+  }) {
+    final db = _localDb;
+    if (db == null) return;
+    unawaited(
+      db.saveServices(items, replaceExisting: replaceExisting).catchError((e) {
+        debugPrint('ServiceRepository.saveServices error: $e');
+      }),
+    );
   }
 
   void _ensureFirebaseInitialized() {

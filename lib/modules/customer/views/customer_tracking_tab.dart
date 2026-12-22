@@ -5,6 +5,7 @@ import '../../../app/theme/app_colors.dart';
 import '../../../shared/helpers/formatters.dart';
 import '../../../shared/widgets/empty_state_card.dart';
 import '../../../shared/widgets/laundry_card.dart';
+import '../../../shared/widgets/offline_cache_banner.dart';
 import '../../../shared/widgets/order_progress_timeline.dart';
 import '../../../shared/widgets/order_status_badge.dart';
 import '../controllers/customer_tracking_controller.dart';
@@ -91,103 +92,109 @@ class CustomerTrackingTab extends GetView<CustomerTrackingController> {
                   }
 
                   return Column(
-                    children: controller.activeOrders.map((order) {
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
-                        child: LaundryCard(
-                          padding: const EdgeInsets.all(18),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    order.orderNumber,
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.textPrimary,
-                                    ),
-                                  ),
-                                  OrderStatusBadge(status: order.orderStatus),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 6,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  const Text(
-                                    'Pembayaran:',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  ),
-                                  PaymentStatusBadge(
-                                    status: order.paymentStatus,
-                                  ),
-                                ],
-                              ),
-                              const Divider(
-                                height: 22,
-                                color: AppColors.border,
-                              ),
-                              _buildInfoRow('Layanan', order.serviceName),
-                              const SizedBox(height: 6),
-                              _buildInfoRow(
-                                'Estimasi Berat',
-                                Formatters.weightKg(order.estimatedWeight),
-                              ),
-                              if (order.actualWeight != null) ...[
-                                const SizedBox(height: 6),
-                                _buildInfoRow(
-                                  'Berat Aktual',
-                                  Formatters.weightKg(order.actualWeight!),
-                                ),
-                              ],
-                              const SizedBox(height: 6),
-                              _buildInfoRow(
-                                'Estimasi Biaya',
-                                Formatters.rupiah(order.estimatedPrice),
-                              ),
-                              if (order.finalPrice != null) ...[
-                                const SizedBox(height: 6),
-                                _buildInfoRow(
-                                  'Biaya Final',
-                                  Formatters.rupiah(order.finalPrice!),
-                                ),
-                              ],
-                              if (order.estimatedCompletion != null) ...[
-                                const SizedBox(height: 6),
-                                _buildInfoRow(
-                                  'Estimasi Selesai',
-                                  Formatters.dateTime(
-                                    order.estimatedCompletion!,
-                                  ),
-                                ),
-                              ],
-                              const SizedBox(height: 16),
-                              const Text(
-                                'Progres Cucian',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              OrderProgressTimeline(
-                                currentStatus: order.orderStatus,
-                              ),
-                            ],
-                          ),
+                    children: [
+                      if (controller.isOfflineCache.value)
+                        OfflineCacheBanner(
+                          onRetry: controller.subscribeActiveOrders,
                         ),
-                      );
-                    }).toList(),
+                      ...controller.activeOrders.map((order) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: LaundryCard(
+                            padding: const EdgeInsets.all(18),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      order.orderNumber,
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.bold,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                    OrderStatusBadge(status: order.orderStatus),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 6,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    const Text(
+                                      'Pembayaran:',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                    PaymentStatusBadge(
+                                      status: order.paymentStatus,
+                                    ),
+                                  ],
+                                ),
+                                const Divider(
+                                  height: 22,
+                                  color: AppColors.border,
+                                ),
+                                _buildInfoRow('Layanan', order.serviceName),
+                                const SizedBox(height: 6),
+                                _buildInfoRow(
+                                  'Estimasi Berat',
+                                  Formatters.weightKg(order.estimatedWeight),
+                                ),
+                                if (order.actualWeight != null) ...[
+                                  const SizedBox(height: 6),
+                                  _buildInfoRow(
+                                    'Berat Aktual',
+                                    Formatters.weightKg(order.actualWeight!),
+                                  ),
+                                ],
+                                const SizedBox(height: 6),
+                                _buildInfoRow(
+                                  'Estimasi Biaya',
+                                  Formatters.rupiah(order.estimatedPrice),
+                                ),
+                                if (order.finalPrice != null) ...[
+                                  const SizedBox(height: 6),
+                                  _buildInfoRow(
+                                    'Biaya Final',
+                                    Formatters.rupiah(order.finalPrice!),
+                                  ),
+                                ],
+                                if (order.estimatedCompletion != null) ...[
+                                  const SizedBox(height: 6),
+                                  _buildInfoRow(
+                                    'Estimasi Selesai',
+                                    Formatters.dateTime(
+                                      order.estimatedCompletion!,
+                                    ),
+                                  ),
+                                ],
+                                const SizedBox(height: 16),
+                                const Text(
+                                  'Progres Cucian',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                OrderProgressTimeline(
+                                  currentStatus: order.orderStatus,
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }),
+                    ],
                   );
                 }),
               ],
