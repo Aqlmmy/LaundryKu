@@ -198,6 +198,15 @@ class OwnerTransactionsTab extends GetView<OwnerTransactionsController> {
                                         color: AppColors.textPrimary,
                                       ),
                                     ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      order.serviceName,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w500,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
                                     const SizedBox(height: 4),
                                     Text(
                                       Formatters.dateTime(order.createdAt),

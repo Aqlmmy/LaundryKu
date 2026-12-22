@@ -4,8 +4,10 @@ import 'package:laundryku/data/models/order_model.dart';
 import 'package:laundryku/data/models/user_model.dart';
 import 'package:laundryku/data/repositories/service_repository.dart';
 import 'package:laundryku/data/services/auth_service.dart';
+import 'package:laundryku/data/services/owner_demo_service.dart';
 import 'package:laundryku/data/services/user_profile_service.dart';
 import 'package:laundryku/modules/auth/controllers/auth_controller.dart';
+import 'package:laundryku/modules/owner/controllers/owner_dashboard_controller.dart';
 import 'package:laundryku/modules/owner/controllers/owner_orders_controller.dart';
 import 'package:laundryku/modules/owner/controllers/owner_services_controller.dart';
 import 'package:laundryku/modules/owner/controllers/owner_transactions_controller.dart';
@@ -157,33 +159,42 @@ void main() {
     });
   });
 
-  group('OwnerTransactionsController', () {
-    test('filters transactions by payment status and calculates totals',
-        () async {
+  group('OwnerDashboardController', () {
+    test('loads demo summary counts, paid revenue, and recent orders', () {
       Get.testMode = true;
-      final fakeOrderRepo = FakeOrderRepository();
-      final ordersController = OwnerOrdersController(
-        orderRepository: fakeOrderRepo,
+      final controller = OwnerDashboardController(
+        demoService: const OwnerDemoService(),
       );
-      ordersController.onInit();
-      await Future<void>.delayed(Duration.zero);
+      controller.onInit();
 
+      expect(controller.totalOrdersCount, 5);
+      expect(controller.pendingCount, 1);
+      expect(controller.processingCount, 2);
+      expect(controller.completedCount, 2);
+      expect(controller.paidRevenueTotal, 62000);
+      expect(controller.recentOrders.length, 3);
+    });
+  });
+
+  group('OwnerTransactionsController', () {
+    test('filters demo transactions by payment status and calculates totals',
+        () {
+      Get.testMode = true;
       final txController = OwnerTransactionsController(
-        ordersController: ordersController,
+        demoService: const OwnerDemoService(),
       );
+      txController.onInit();
 
-      expect(txController.paidCount, 1);
-      expect(txController.unpaidCount, 2);
-      expect(txController.paidRevenueTotal, 15000);
+      expect(txController.paidCount, 2);
+      expect(txController.unpaidCount, 3);
+      expect(txController.paidRevenueTotal, 62000);
+      expect(txController.unpaidTotal, 89500);
 
       txController.setPaymentFilter(PaymentStatus.paid);
-      expect(txController.filteredTransactions.length, 1);
-
-      txController.setPaymentFilter(PaymentStatus.unpaid);
       expect(txController.filteredTransactions.length, 2);
 
-      ordersController.onClose();
-      fakeOrderRepo.dispose();
+      txController.setPaymentFilter(PaymentStatus.unpaid);
+      expect(txController.filteredTransactions.length, 3);
     });
   });
 }

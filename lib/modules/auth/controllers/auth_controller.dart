@@ -14,6 +14,7 @@ import '../../customer/controllers/customer_booking_controller.dart';
 import '../../customer/controllers/customer_history_controller.dart';
 import '../../customer/controllers/customer_main_controller.dart';
 import '../../customer/controllers/customer_tracking_controller.dart';
+import '../../owner/controllers/owner_dashboard_controller.dart';
 import '../../owner/controllers/owner_main_controller.dart';
 import '../../owner/controllers/owner_orders_controller.dart';
 import '../../owner/controllers/owner_services_controller.dart';
@@ -265,6 +266,7 @@ class AuthController extends GetxController {
     _deleteIfRegistered<CustomerTrackingController>();
     _deleteIfRegistered<CustomerHistoryController>();
     _deleteIfRegistered<OwnerMainController>();
+    _deleteIfRegistered<OwnerDashboardController>();
     _deleteIfRegistered<OwnerOrdersController>();
     _deleteIfRegistered<OwnerServicesController>();
     _deleteIfRegistered<OwnerTransactionsController>();

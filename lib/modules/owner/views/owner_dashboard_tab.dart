@@ -7,19 +7,18 @@ import '../../../shared/widgets/empty_state_card.dart';
 import '../../../shared/widgets/laundry_card.dart';
 import '../../../shared/widgets/order_status_badge.dart';
 import '../../auth/controllers/auth_controller.dart';
+import '../controllers/owner_dashboard_controller.dart';
 import '../controllers/owner_main_controller.dart';
-import '../controllers/owner_orders_controller.dart';
-import 'owner_order_detail_sheet.dart';
+import 'owner_transaction_detail_sheet.dart';
 
-/// Tab Dashboard Owner LaundryKu (Milestone 05).
-class OwnerDashboardTab extends StatelessWidget {
+/// Tab Dashboard Owner LaundryKu berbasis data demo lokal (Milestone 06D).
+class OwnerDashboardTab extends GetView<OwnerDashboardController> {
   const OwnerDashboardTab({super.key});
 
   @override
   Widget build(BuildContext context) {
     final authController = Get.find<AuthController>();
     final mainController = Get.find<OwnerMainController>();
-    final ordersController = Get.find<OwnerOrdersController>();
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -34,8 +33,8 @@ class OwnerDashboardTab extends StatelessWidget {
                 const SizedBox(height: 18),
                 Obx(() {
                   return _buildRevenueBanner(
-                    ordersController.paidRevenueTotal,
-                    ordersController.totalOrdersCount,
+                    controller.paidRevenueTotal,
+                    controller.totalOrdersCount,
                   );
                 }),
                 const SizedBox(height: 20),
@@ -50,25 +49,25 @@ class OwnerDashboardTab extends StatelessWidget {
                     children: [
                       _buildStatCard(
                         label: 'Total Pesanan',
-                        value: '${ordersController.totalOrdersCount}',
+                        value: '${controller.totalOrdersCount}',
                         icon: Icons.receipt_long_rounded,
                         color: AppColors.primary,
                       ),
                       _buildStatCard(
-                        label: 'Menunggu Konfirmasi',
-                        value: '${ordersController.pendingCount}',
+                        label: 'Pesanan Masuk',
+                        value: '${controller.pendingCount}',
                         icon: Icons.hourglass_top_rounded,
                         color: AppColors.warning,
                       ),
                       _buildStatCard(
                         label: 'Sedang Diproses',
-                        value: '${ordersController.processingCount}',
+                        value: '${controller.processingCount}',
                         icon: Icons.local_laundry_service_rounded,
                         color: AppColors.primaryDark,
                       ),
                       _buildStatCard(
                         label: 'Selesai',
-                        value: '${ordersController.completedCount}',
+                        value: '${controller.completedCount}',
                         icon: Icons.check_circle_outline_rounded,
                         color: AppColors.success,
                       ),
@@ -129,7 +128,7 @@ class OwnerDashboardTab extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Obx(() {
-                  final recent = ordersController.recentOrders;
+                  final recent = controller.recentOrders;
                   if (recent.isEmpty) {
                     return const EmptyStateCard(
                       icon: Icons.receipt_long_rounded,
@@ -142,8 +141,10 @@ class OwnerDashboardTab extends StatelessWidget {
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 10),
                         child: InkWell(
-                          onTap: () =>
-                              OwnerOrderDetailSheet.show(context, order.id),
+                          onTap: () => OwnerTransactionDetailSheet.show(
+                            context,
+                            order,
+                          ),
                           borderRadius: BorderRadius.circular(18),
                           child: LaundryCard(
                             padding: const EdgeInsets.all(14),

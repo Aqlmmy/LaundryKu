@@ -426,7 +426,8 @@ void main() {
     await tester.tap(find.text('Transaksi'));
     await tester.pumpAndSettle();
     expect(find.text('Pendapatan Lunas (Demo)'), findsOneWidget);
-    await tester.tap(find.textContaining('LK-ORD101').first);
+    expect(find.text('Cuci Setrika Reguler'), findsWidgets);
+    await tester.tap(find.textContaining('LK-2026-101').first);
     await tester.pumpAndSettle();
     expect(find.text('Detail Transaksi'), findsOneWidget);
     await tester.tap(find.text('Tutup'));
