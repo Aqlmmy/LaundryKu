@@ -6,8 +6,10 @@ import '../../modules/auth/views/auth_home_view.dart';
 import '../../modules/auth/views/login_view.dart';
 import '../../modules/auth/views/otp_view.dart';
 import '../../modules/auth/views/splash_view.dart';
-import '../../modules/customer/views/customer_home_view.dart';
-import '../../modules/owner/views/owner_dashboard_view.dart';
+import '../../modules/customer/bindings/customer_binding.dart';
+import '../../modules/customer/views/customer_main_view.dart';
+import '../../modules/owner/bindings/owner_binding.dart';
+import '../../modules/owner/views/owner_main_view.dart';
 import 'app_routes.dart';
 import 'auth_middleware.dart';
 
@@ -38,14 +40,14 @@ class AppPages {
     ),
     GetPage(
       name: AppRoutes.customerHome,
-      page: () => const CustomerHomeView(),
-      binding: AuthBinding(),
+      page: () => const CustomerMainView(),
+      bindings: [AuthBinding(), CustomerBinding()],
       middlewares: [AuthMiddleware(requiredRole: UserRole.customer)],
     ),
     GetPage(
       name: AppRoutes.ownerDashboard,
-      page: () => const OwnerDashboardView(),
-      binding: AuthBinding(),
+      page: () => const OwnerMainView(),
+      bindings: [AuthBinding(), OwnerBinding()],
       middlewares: [AuthMiddleware(requiredRole: UserRole.owner)],
     ),
   ];
