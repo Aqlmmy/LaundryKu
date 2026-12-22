@@ -5,35 +5,58 @@ import 'package:get/get.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../data/models/laundry_service_model.dart';
+import '../../../data/models/order_model.dart';
+import '../../../data/repositories/order_repository.dart';
 import '../../../data/repositories/service_repository.dart';
+import '../../auth/controllers/auth_controller.dart';
 
-/// Controller utama untuk navigasi tab dan state Home Customer (Milestone 06B).
+/// Controller utama untuk navigasi tab dan state Home Customer (Milestone 06C).
 class CustomerMainController extends GetxController {
-  CustomerMainController({required ServiceRepository serviceRepository})
-      : _serviceRepository = serviceRepository;
+  CustomerMainController({
+    required ServiceRepository serviceRepository,
+    required OrderRepository orderRepository,
+    AuthController? authController,
+  })  : _serviceRepository = serviceRepository,
+        _orderRepository = orderRepository,
+        _authController = authController;
 
   final ServiceRepository _serviceRepository;
+  final OrderRepository _orderRepository;
+  final AuthController? _authController;
 
   final RxInt currentIndex = 0.obs;
   final RxBool hasActiveOrder = false.obs;
+  final RxList<OrderModel> activeOrders = <OrderModel>[].obs;
   final RxList<LaundryServiceModel> activeServices =
       <LaundryServiceModel>[].obs;
   final RxBool isLoadingServices = true.obs;
   final RxString servicesError = ''.obs;
 
   StreamSubscription<List<LaundryServiceModel>>? _servicesSubscription;
+  StreamSubscription<List<OrderModel>>? _activeOrdersSubscription;
 
   @override
   void onInit() {
     super.onInit();
     subscribeActiveServices();
+    subscribeActiveOrders();
   }
 
   @override
   void onClose() {
     _servicesSubscription?.cancel();
     _servicesSubscription = null;
+    _activeOrdersSubscription?.cancel();
+    _activeOrdersSubscription = null;
     super.onClose();
+  }
+
+  String get _customerId {
+    final auth = _authController ??
+        (Get.isRegistered<AuthController>()
+            ? Get.find<AuthController>()
+            : null);
+    return auth?.currentUserProfile.value?.uid ?? '';
   }
 
   /// Memulai stream layanan aktif dari Firestore dengan pencegahan listener ganda.
@@ -53,6 +76,28 @@ class CustomerMainController extends GetxController {
         servicesError.value = error is ServiceFailure
             ? error.message
             : 'Gagal memuat daftar layanan.';
+      },
+    );
+  }
+
+  /// Memantau pesanan aktif pengguna untuk ringkasan pada tab Home.
+  void subscribeActiveOrders() {
+    _activeOrdersSubscription?.cancel();
+    final uid = _customerId;
+    if (uid.isEmpty) {
+      activeOrders.clear();
+      hasActiveOrder.value = false;
+      return;
+    }
+
+    _activeOrdersSubscription =
+        _orderRepository.watchCustomerActiveOrders(uid).listen(
+      (items) {
+        activeOrders.assignAll(items);
+        hasActiveOrder.value = items.isNotEmpty;
+      },
+      onError: (_) {
+        // Error detail ditangani di tab Tracking agar Home tetap ringkas.
       },
     );
   }

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme/app_colors.dart';
 import '../../data/models/order_model.dart';
 
-/// Komponen timeline 7 tahap status proses laundry.
+/// Komponen timeline tahapan proses laundry.
 class OrderProgressTimeline extends StatelessWidget {
   const OrderProgressTimeline({super.key, required this.currentStatus});
 
@@ -11,14 +11,45 @@ class OrderProgressTimeline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final currentIndex = OrderStatus.values.indexOf(currentStatus);
+    if (currentStatus == OrderStatus.rejected) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: AppColors.danger.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: AppColors.danger.withValues(alpha: 0.3),
+          ),
+        ),
+        child: const Row(
+          children: [
+            Icon(Icons.cancel_outlined, color: AppColors.danger, size: 18),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Pesanan ini ditolak oleh outlet dan tidak diproses.',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.danger,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    const steps = OrderStatus.progressSteps;
+    final currentIndex = steps.indexOf(currentStatus);
 
     return Column(
-      children: List.generate(OrderStatus.values.length, (index) {
-        final step = OrderStatus.values[index];
+      children: List.generate(steps.length, (index) {
+        final step = steps[index];
         final isCompleted = index < currentIndex;
         final isCurrent = index == currentIndex;
-        final isLast = index == OrderStatus.values.length - 1;
+        final isLast = index == steps.length - 1;
 
         final dotColor =
             (isCompleted || isCurrent) ? AppColors.primary : AppColors.border;

@@ -1,30 +1,75 @@
+import 'dart:async';
+
 import 'package:get/get.dart';
 
 import '../../../data/models/order_model.dart';
-import '../../../data/services/customer_demo_service.dart';
+import '../../../data/repositories/order_repository.dart';
+import '../../auth/controllers/auth_controller.dart';
 
-/// Controller untuk daftar riwayat pesanan Customer (Milestone 04B).
+/// Controller untuk daftar riwayat pesanan Customer dari Firestore (Milestone 06C).
 class CustomerHistoryController extends GetxController {
-  CustomerHistoryController({CustomerDemoService? demoService})
-      : _demoService = demoService ?? const CustomerDemoService();
+  CustomerHistoryController({
+    required OrderRepository orderRepository,
+    AuthController? authController,
+  })  : _orderRepository = orderRepository,
+        _authController = authController;
 
-  final CustomerDemoService _demoService;
+  final OrderRepository _orderRepository;
+  final AuthController? _authController;
 
   final RxList<OrderModel> historyOrders = <OrderModel>[].obs;
-  final RxBool isDemoData = true.obs;
+  final RxBool isLoading = true.obs;
+  final RxString errorMessage = ''.obs;
+
+  StreamSubscription<List<OrderModel>>? _ordersSubscription;
 
   @override
   void onInit() {
     super.onInit();
-    loadDemoHistory();
+    subscribeHistoryOrders();
   }
 
-  void loadDemoHistory() {
-    historyOrders.assignAll(_demoService.getDemoHistoryOrders());
-    isDemoData.value = true;
+  @override
+  void onClose() {
+    _ordersSubscription?.cancel();
+    _ordersSubscription = null;
+    super.onClose();
   }
 
-  void clearHistory() {
-    historyOrders.clear();
+  String get _customerId {
+    final auth = _authController ??
+        (Get.isRegistered<AuthController>()
+            ? Get.find<AuthController>()
+            : null);
+    return auth?.currentUserProfile.value?.uid ?? '';
+  }
+
+  /// Memulai stream seluruh riwayat pesanan milik pengguna yang sedang login.
+  void subscribeHistoryOrders() {
+    _ordersSubscription?.cancel();
+    final uid = _customerId;
+    if (uid.isEmpty) {
+      historyOrders.clear();
+      isLoading.value = false;
+      errorMessage.value = 'Sesi pengguna tidak ditemukan.';
+      return;
+    }
+
+    isLoading.value = true;
+    errorMessage.value = '';
+
+    _ordersSubscription = _orderRepository.watchCustomerOrders(uid).listen(
+      (items) {
+        historyOrders.assignAll(items);
+        isLoading.value = false;
+        errorMessage.value = '';
+      },
+      onError: (Object error) {
+        isLoading.value = false;
+        errorMessage.value = error is OrderFailure
+            ? error.message
+            : 'Gagal memuat riwayat pesanan.';
+      },
+    );
   }
 }

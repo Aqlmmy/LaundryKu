@@ -1,10 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:laundryku/data/models/order_model.dart';
+import 'package:laundryku/data/models/user_model.dart';
+import 'package:laundryku/data/repositories/order_repository.dart';
+import 'package:laundryku/data/services/auth_service.dart';
+import 'package:laundryku/data/services/user_profile_service.dart';
+import 'package:laundryku/modules/auth/controllers/auth_controller.dart';
 import 'package:laundryku/modules/customer/controllers/customer_booking_controller.dart';
 import 'package:laundryku/modules/customer/controllers/customer_history_controller.dart';
 import 'package:laundryku/modules/customer/controllers/customer_tracking_controller.dart';
 
+import 'helpers/fake_order_repository.dart';
 import 'helpers/fake_service_repository.dart';
 
 void main() {
@@ -18,8 +24,8 @@ void main() {
         serviceId: 's1',
         serviceName: 'Cuci Setrika',
         pricePerKg: 8000,
-        weightKg: 3.0,
-        estimatedCost: 24000,
+        estimatedWeight: 3.0,
+        estimatedPrice: 24000,
         notes: '',
         orderStatus: OrderStatus.completed,
         paymentStatus: PaymentStatus.unpaid,
@@ -33,18 +39,32 @@ void main() {
   });
 
   group('CustomerBookingController', () {
-    test('loads only active services, validates form, and calculates cost',
+    test(
+        'loads active services, validates booking, and creates Firestore order',
         () async {
-      final fakeRepo = FakeServiceRepository();
+      final fakeServiceRepo = FakeServiceRepository();
+      final fakeOrderRepo = FakeOrderRepository();
+      final authController = AuthController(
+        authService: AuthService(),
+        userProfileService: UserProfileService(),
+      );
+      authController.currentUserProfile.value = UserModel(
+        uid: 'cust_1',
+        name: 'Siti',
+        phoneNumber: '+6281234567890',
+        role: UserRole.customer,
+        createdAt: DateTime(2026, 12, 23),
+      );
+
       final controller = CustomerBookingController(
-        serviceRepository: fakeRepo,
+        serviceRepository: fakeServiceRepo,
+        orderRepository: fakeOrderRepo,
+        authController: authController,
       );
       controller.onInit();
       await Future<void>.delayed(Duration.zero);
 
       expect(controller.services.length, 1);
-      expect(controller.services.first.isActive, isTrue);
-
       expect(
         controller.validateBooking(),
         'Pilih layanan laundry terlebih dahulu.',
@@ -65,27 +85,100 @@ void main() {
 
       controller.weightController.text = '2.5';
       controller.onWeightChanged('2.5');
+      controller.notesController.text = 'Pisahkan baju putih';
       expect(controller.validateBooking(), isNull);
-      expect(controller.estimatedCost, (6000 * 2.5).round());
+      expect(controller.estimatedCost, 15000);
+
+      final createdOrderId = await controller.submitOrder();
+      expect(createdOrderId, isNotNull);
 
       controller.onClose();
-      fakeRepo.dispose();
+      authController.onClose();
+      fakeServiceRepo.dispose();
+      fakeOrderRepo.dispose();
     });
   });
 
   group('CustomerTrackingController & CustomerHistoryController', () {
-    test('supports demo data and empty state transitions', () {
-      final tracking = CustomerTrackingController();
-      tracking.onInit();
-      expect(tracking.activeOrders, isNotEmpty);
-      tracking.clearOrders();
-      expect(tracking.activeOrders, isEmpty);
+    test('filters only logged-in customer orders and cleans up subscriptions',
+        () async {
+      final fakeOrderRepo = FakeOrderRepository();
+      final authController = AuthController(
+        authService: AuthService(),
+        userProfileService: UserProfileService(),
+      );
+      authController.currentUserProfile.value = UserModel(
+        uid: 'cust_1',
+        name: 'Siti',
+        phoneNumber: '+6281234567890',
+        role: UserRole.customer,
+        createdAt: DateTime(2026, 12, 23),
+      );
 
-      final history = CustomerHistoryController();
+      final tracking = CustomerTrackingController(
+        orderRepository: fakeOrderRepo,
+        authController: authController,
+      );
+      tracking.onInit();
+      await Future<void>.delayed(Duration.zero);
+
+      // Hanya 1 order aktif milik cust_1 (picked_up & cust_other tidak masuk)
+      expect(tracking.activeOrders.length, 1);
+      expect(tracking.activeOrders.first.customerId, 'cust_1');
+      expect(fakeOrderRepo.activeListenerCount, 1);
+
+      final history = CustomerHistoryController(
+        orderRepository: fakeOrderRepo,
+        authController: authController,
+      );
       history.onInit();
-      expect(history.historyOrders, isNotEmpty);
-      history.clearHistory();
-      expect(history.historyOrders, isEmpty);
+      await Future<void>.delayed(Duration.zero);
+
+      // Seluruh 2 order milik cust_1, cust_other tidak masuk
+      expect(history.historyOrders.length, 2);
+      expect(
+        history.historyOrders.every((o) => o.customerId == 'cust_1'),
+        isTrue,
+      );
+      expect(fakeOrderRepo.activeListenerCount, 2);
+
+      tracking.onClose();
+      history.onClose();
+      expect(fakeOrderRepo.activeListenerCount, 0);
+
+      authController.onClose();
+      fakeOrderRepo.dispose();
+    });
+
+    test('sets errorMessage when OrderRepository emits error', () async {
+      final fakeOrderRepo = FakeOrderRepository(
+        emitError: const OrderFailure('Akses ditolak.'),
+      );
+      final authController = AuthController(
+        authService: AuthService(),
+        userProfileService: UserProfileService(),
+      );
+      authController.currentUserProfile.value = UserModel(
+        uid: 'cust_1',
+        name: 'Siti',
+        phoneNumber: '+6281234567890',
+        role: UserRole.customer,
+        createdAt: DateTime(2026, 12, 23),
+      );
+
+      final tracking = CustomerTrackingController(
+        orderRepository: fakeOrderRepo,
+        authController: authController,
+      );
+      tracking.onInit();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(tracking.isLoading.value, isFalse);
+      expect(tracking.errorMessage.value, 'Akses ditolak.');
+
+      tracking.onClose();
+      authController.onClose();
+      fakeOrderRepo.dispose();
     });
   });
 }

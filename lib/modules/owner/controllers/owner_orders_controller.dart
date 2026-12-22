@@ -1,39 +1,77 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../app/theme/app_colors.dart';
 import '../../../data/models/order_model.dart';
-import '../../../data/services/owner_demo_service.dart';
+import '../../../data/models/order_status_log_model.dart';
+import '../../../data/repositories/order_repository.dart';
+import '../../auth/controllers/auth_controller.dart';
 
-/// Controller untuk manajemen pesanan dan ringkasan dashboard Owner (Milestone 05).
+/// Controller untuk manajemen pesanan Owner terhubung ke Firestore (Milestone 06C).
 class OwnerOrdersController extends GetxController {
-  OwnerOrdersController({OwnerDemoService? demoService})
-      : _demoService = demoService ?? const OwnerDemoService();
+  OwnerOrdersController({
+    required OrderRepository orderRepository,
+    AuthController? authController,
+  })  : _orderRepository = orderRepository,
+        _authController = authController;
 
-  final OwnerDemoService _demoService;
+  final OrderRepository _orderRepository;
+  final AuthController? _authController;
 
   final TextEditingController searchController = TextEditingController();
 
   final RxList<OrderModel> orders = <OrderModel>[].obs;
+  final RxBool isLoading = true.obs;
+  final RxBool isSubmitting = false.obs;
+  final RxString errorMessage = ''.obs;
   final RxString searchQuery = ''.obs;
   final Rxn<OrderStatus> selectedStatusFilter = Rxn<OrderStatus>();
-  final RxBool isDemoData = true.obs;
+
+  StreamSubscription<List<OrderModel>>? _ordersSubscription;
 
   @override
   void onInit() {
     super.onInit();
-    loadDemoOrders();
+    subscribeOrders();
   }
 
   @override
   void onClose() {
+    _ordersSubscription?.cancel();
+    _ordersSubscription = null;
     searchController.dispose();
     super.onClose();
   }
 
-  void loadDemoOrders() {
-    orders.assignAll(_demoService.getDemoOrders());
-    isDemoData.value = true;
+  String get _actorUid {
+    final auth = _authController ??
+        (Get.isRegistered<AuthController>()
+            ? Get.find<AuthController>()
+            : null);
+    return auth?.currentUserProfile.value?.uid ?? '';
+  }
+
+  /// Memulai stream seluruh pesanan dari Firestore dengan pencegahan listener ganda.
+  void subscribeOrders() {
+    _ordersSubscription?.cancel();
+    isLoading.value = true;
+    errorMessage.value = '';
+
+    _ordersSubscription = _orderRepository.watchAllOrders().listen(
+      (items) {
+        orders.assignAll(items);
+        isLoading.value = false;
+        errorMessage.value = '';
+      },
+      onError: (Object error) {
+        isLoading.value = false;
+        errorMessage.value = error is OrderFailure
+            ? error.message
+            : 'Gagal memuat daftar pesanan.';
+      },
+    );
   }
 
   int get totalOrdersCount => orders.length;
@@ -60,7 +98,7 @@ class OwnerOrdersController extends GetxController {
       )
       .length;
 
-  /// Pendapatan demo dihitung hanya dari pesanan berstatus pembayaran lunas.
+  /// Pendapatan dihitung hanya dari pesanan berstatus pembayaran lunas.
   int get paidRevenueTotal => orders
       .where((o) => o.paymentStatus == PaymentStatus.paid)
       .fold(0, (sum, o) => sum + o.estimatedCost);
@@ -91,50 +129,130 @@ class OwnerOrdersController extends GetxController {
     selectedStatusFilter.value = status;
   }
 
-  /// Simulasi menerima pesanan yang menunggu konfirmasi.
-  void acceptOrder(String orderId) {
-    updateOrderStatus(orderId, OrderStatus.accepted);
+  /// Menerima pesanan (`pending_confirmation` -> `accepted`).
+  Future<void> acceptOrder(String orderId) {
+    return updateOrderStatus(orderId, OrderStatus.accepted);
   }
 
-  /// Simulasi menolak pesanan yang menunggu konfirmasi.
-  void rejectOrder(String orderId) {
-    final index = orders.indexWhere((o) => o.id == orderId);
-    if (index == -1) return;
-    final removed = orders.removeAt(index);
-    _showDemoFeedback(
-      'Simulasi: Pesanan ${removed.orderNumber} ditolak (data demo lokal).',
-    );
-  }
-
-  /// Simulasi memperbarui status proses laundry tanpa mengubah status pembayaran.
-  void updateOrderStatus(String orderId, OrderStatus newStatus) {
-    final index = orders.indexWhere((o) => o.id == orderId);
-    if (index == -1) return;
-
-    final current = orders[index];
-    orders[index] = current.copyWith(orderStatus: newStatus);
-    _showDemoFeedback(
-      'Simulasi: Status ${current.orderNumber} diubah ke "${newStatus.label}".',
-    );
-  }
-
-  /// Mengembalikan status berikutnya secara berurutan, atau null jika sudah pickedUp.
-  OrderStatus? nextStatusFor(OrderStatus current) {
-    final index = OrderStatus.values.indexOf(current);
-    if (index < 0 || index >= OrderStatus.values.length - 1) {
-      return null;
+  /// Menolak pesanan (`pending_confirmation` -> `rejected`, dokumen tetap disimpan).
+  Future<void> rejectOrder(String orderId) async {
+    if (isSubmitting.value) return;
+    isSubmitting.value = true;
+    try {
+      await _orderRepository.rejectOrder(
+        orderId: orderId,
+        actorUid: _actorUid,
+      );
+      isSubmitting.value = false;
+      _showFeedback(
+        title: 'Pesanan Ditolak',
+        message: 'Status pesanan berhasil diubah menjadi Ditolak.',
+      );
+    } on OrderFailure catch (e) {
+      isSubmitting.value = false;
+      _showFeedback(title: 'Gagal', message: e.message, isError: true);
     }
-    return OrderStatus.values[index + 1];
   }
 
-  void _showDemoFeedback(String message) {
+  /// Memperbarui status proses laundry tanpa mengubah status pembayaran.
+  Future<void> updateOrderStatus(String orderId, OrderStatus newStatus) async {
+    if (isSubmitting.value) return;
+    isSubmitting.value = true;
+    try {
+      await _orderRepository.updateOrderStatus(
+        orderId: orderId,
+        newStatus: newStatus,
+        actorUid: _actorUid,
+      );
+      isSubmitting.value = false;
+      _showFeedback(
+        title: 'Status Diperbarui',
+        message: 'Status pesanan diubah ke "${newStatus.label}".',
+      );
+    } on OrderFailure catch (e) {
+      isSubmitting.value = false;
+      _showFeedback(title: 'Gagal', message: e.message, isError: true);
+    }
+  }
+
+  /// Memperbarui berat aktual dan menghitung `finalPrice`.
+  Future<bool> updateActualWeight({
+    required String orderId,
+    required double actualWeight,
+  }) async {
+    if (isSubmitting.value) return false;
+    if (actualWeight <= 0) {
+      _showFeedback(
+        title: 'Input Tidak Valid',
+        message: 'Berat aktual harus lebih besar dari 0 kg.',
+        isError: true,
+      );
+      return false;
+    }
+
+    isSubmitting.value = true;
+    try {
+      await _orderRepository.updateActualWeight(
+        orderId: orderId,
+        actualWeight: actualWeight,
+        actorUid: _actorUid,
+      );
+      isSubmitting.value = false;
+      _showFeedback(
+        title: 'Berat Aktual Disimpan',
+        message: 'Berat aktual dan biaya final berhasil diperbarui.',
+      );
+      return true;
+    } on OrderFailure catch (e) {
+      isSubmitting.value = false;
+      _showFeedback(title: 'Gagal', message: e.message, isError: true);
+      return false;
+    }
+  }
+
+  /// Memperbarui status pembayaran secara manual (misal menjadi Lunas).
+  Future<void> updatePaymentStatus({
+    required String orderId,
+    required PaymentStatus paymentStatus,
+  }) async {
+    if (isSubmitting.value) return;
+    isSubmitting.value = true;
+    try {
+      await _orderRepository.updatePaymentStatus(
+        orderId: orderId,
+        paymentStatus: paymentStatus,
+        actorUid: _actorUid,
+      );
+      isSubmitting.value = false;
+      _showFeedback(
+        title: 'Pembayaran Diperbarui',
+        message: 'Status pembayaran diubah menjadi ${paymentStatus.label}.',
+      );
+    } on OrderFailure catch (e) {
+      isSubmitting.value = false;
+      _showFeedback(title: 'Gagal', message: e.message, isError: true);
+    }
+  }
+
+  /// Stream riwayat log status untuk detail pesanan.
+  Stream<List<OrderStatusLogModel>> watchOrderLogs(String orderId) {
+    return _orderRepository.watchOrderStatusLogs(orderId);
+  }
+
+  OrderStatus? nextStatusFor(OrderStatus current) => current.nextProgressStatus;
+
+  void _showFeedback({
+    required String title,
+    required String message,
+    bool isError = false,
+  }) {
     if (Get.context == null) return;
     Get.snackbar(
-      'Simulasi Lokal',
+      title,
       message,
       snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: AppColors.primaryLight,
-      colorText: AppColors.primaryDark,
+      backgroundColor: isError ? AppColors.surface : AppColors.primaryLight,
+      colorText: isError ? AppColors.danger : AppColors.primaryDark,
       margin: const EdgeInsets.all(16),
     );
   }

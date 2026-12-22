@@ -7,8 +7,9 @@ import '../../../shared/helpers/formatters.dart';
 import '../../../shared/widgets/empty_state_card.dart';
 import '../../../shared/widgets/laundry_card.dart';
 import '../controllers/customer_booking_controller.dart';
+import '../controllers/customer_main_controller.dart';
 
-/// Tab Booking untuk membuat simulasi pemesanan laundry (Milestone 04B).
+/// Tab Booking untuk membuat pesanan laundry ke Cloud Firestore (Milestone 06C).
 class CustomerBookingTab extends GetView<CustomerBookingController> {
   const CustomerBookingTab({super.key});
 
@@ -23,36 +24,13 @@ class CustomerBookingTab extends GetView<CustomerBookingController> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Booking Laundry',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryLight,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Text(
-                        'Simulasi / Demo',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.primaryDark,
-                        ),
-                      ),
-                    ),
-                  ],
+                const Text(
+                  'Booking Laundry',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 const Text(
@@ -333,14 +311,39 @@ class CustomerBookingTab extends GetView<CustomerBookingController> {
                   );
                 }),
                 const SizedBox(height: 20),
-                ElevatedButton(
-                  onPressed: () {
-                    if (controller.confirmBooking()) {
-                      _showDemoConfirmationDialog(context);
-                    }
-                  },
-                  child: const Text('Konfirmasi Booking'),
-                ),
+                Obx(() {
+                  final submitting = controller.isSubmitting.value;
+                  return ElevatedButton(
+                    onPressed: submitting
+                        ? null
+                        : () async {
+                            final selectedName =
+                                controller.selectedService.value?.name ?? '';
+                            final weight = controller.parsedWeight.value;
+                            final estimated = controller.estimatedCost;
+                            final orderId = await controller.submitOrder();
+                            if (orderId != null && context.mounted) {
+                              _showBookingSuccessDialog(
+                                context,
+                                orderId: orderId,
+                                serviceName: selectedName,
+                                weight: weight,
+                                estimatedCost: estimated,
+                              );
+                            }
+                          },
+                    child: submitting
+                        ? const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text('Konfirmasi Booking'),
+                  );
+                }),
               ],
             ),
           ),
@@ -375,36 +378,36 @@ class CustomerBookingTab extends GetView<CustomerBookingController> {
     );
   }
 
-  void _showDemoConfirmationDialog(BuildContext context) {
-    final service = controller.selectedService.value!;
-    final weight = controller.parsedWeight.value;
-    final cost = controller.estimatedCost;
-    final notes = controller.notesController.text.trim();
-
+  void _showBookingSuccessDialog(
+    BuildContext context, {
+    required String orderId,
+    required String serviceName,
+    required double weight,
+    required int estimatedCost,
+  }) {
     showDialog<void>(
       context: context,
+      barrierDismissible: false,
       builder: (dialogContext) {
         return AlertDialog(
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
           title: const Text(
-            'Simulasi Booking (Demo)',
+            'Booking Berhasil Dibuat',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Layanan: ${service.name}'),
+              Text('ID Pesanan: $orderId'),
               const SizedBox(height: 4),
-              Text('Berat: ${Formatters.weightKg(weight)}'),
+              Text('Layanan: $serviceName'),
               const SizedBox(height: 4),
-              Text('Estimasi Biaya: ${Formatters.rupiah(cost)}'),
-              if (notes.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text('Catatan: $notes'),
-              ],
+              Text('Estimasi Berat: ${Formatters.weightKg(weight)}'),
+              const SizedBox(height: 4),
+              Text('Estimasi Biaya: ${Formatters.rupiah(estimatedCost)}'),
               const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.all(10),
@@ -413,7 +416,7 @@ class CustomerBookingTab extends GetView<CustomerBookingController> {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Text(
-                  'Pesanan ini masih berupa simulasi/demo dan belum tersimpan ke server Firebase.',
+                  'Silakan antar pakaian Anda ke outlet LaundryKu. Pantau status pesanan pada menu Tracking.',
                   style: TextStyle(
                     fontSize: 12,
                     color: AppColors.primaryDark,
@@ -427,8 +430,11 @@ class CustomerBookingTab extends GetView<CustomerBookingController> {
               onPressed: () {
                 Navigator.of(dialogContext).pop();
                 controller.resetForm();
+                if (Get.isRegistered<CustomerMainController>()) {
+                  Get.find<CustomerMainController>().changeTab(2);
+                }
               },
-              child: const Text('Tutup'),
+              child: const Text('Lihat Tracking'),
             ),
           ],
         );

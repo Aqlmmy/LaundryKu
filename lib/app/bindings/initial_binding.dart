@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 
+import '../../data/repositories/order_repository.dart';
 import '../../data/repositories/service_repository.dart';
 import '../../data/services/auth_service.dart';
 import '../../data/services/firebase_service.dart';
@@ -19,6 +20,10 @@ class InitialBinding extends Bindings {
     );
     Get.lazyPut<ServiceRepository>(
       () => ServiceRepository(firebaseService: Get.find<FirebaseService>()),
+      fenix: true,
+    );
+    Get.lazyPut<OrderRepository>(
+      () => OrderRepository(firebaseService: Get.find<FirebaseService>()),
       fenix: true,
     );
   }

@@ -5,6 +5,7 @@ import '../../../app/constants/app_constants.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../shared/widgets/empty_state_card.dart';
 import '../../../shared/widgets/laundry_card.dart';
+import '../../../shared/widgets/order_status_badge.dart';
 import '../../auth/controllers/auth_controller.dart';
 import '../controllers/customer_main_controller.dart';
 
@@ -40,7 +41,50 @@ class CustomerHomeTab extends GetView<CustomerMainController> {
                           'Pesanan laundry yang sedang diproses akan muncul di sini setelah Anda membuat booking.',
                     );
                   }
-                  return const SizedBox.shrink();
+                  final order = controller.activeOrders.first;
+                  return InkWell(
+                    onTap: () => controller.changeTab(2),
+                    borderRadius: BorderRadius.circular(18),
+                    child: LaundryCard(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                order.orderNumber,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              OrderStatusBadge(status: order.orderStatus),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            order.serviceName,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Ketuk untuk memantau progres cucian',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
                 }),
                 const SizedBox(height: 24),
                 _buildSectionTitle(

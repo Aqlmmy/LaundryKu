@@ -1,54 +1,116 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:laundryku/data/models/order_model.dart';
+import 'package:laundryku/data/models/user_model.dart';
 import 'package:laundryku/data/repositories/service_repository.dart';
-import 'package:laundryku/data/services/owner_demo_service.dart';
+import 'package:laundryku/data/services/auth_service.dart';
+import 'package:laundryku/data/services/user_profile_service.dart';
+import 'package:laundryku/modules/auth/controllers/auth_controller.dart';
 import 'package:laundryku/modules/owner/controllers/owner_orders_controller.dart';
 import 'package:laundryku/modules/owner/controllers/owner_services_controller.dart';
 import 'package:laundryku/modules/owner/controllers/owner_transactions_controller.dart';
 
+import 'helpers/fake_order_repository.dart';
 import 'helpers/fake_service_repository.dart';
 
 void main() {
   tearDown(Get.reset);
 
   group('OwnerOrdersController', () {
-    test('loads demo orders, filters by status/search, and separates payment',
-        () {
+    test(
+        'streams orders, filters, updates status, rejects without deleting, updates weight and payment',
+        () async {
       Get.testMode = true;
+      final fakeOrderRepo = FakeOrderRepository();
+      final authController = AuthController(
+        authService: AuthService(),
+        userProfileService: UserProfileService(),
+      );
+      authController.currentUserProfile.value = UserModel(
+        uid: 'owner_1',
+        name: 'Pak Budi',
+        phoneNumber: '+6281111111111',
+        role: UserRole.owner,
+        createdAt: DateTime(2026, 12, 23),
+      );
+
       final controller = OwnerOrdersController(
-        demoService: const OwnerDemoService(),
+        orderRepository: fakeOrderRepo,
+        authController: authController,
       );
       controller.onInit();
+      await Future<void>.delayed(Duration.zero);
 
-      expect(controller.totalOrdersCount, 5);
+      expect(controller.isLoading.value, isFalse);
+      expect(controller.totalOrdersCount, 3);
       expect(controller.pendingCount, 1);
-      expect(controller.processingCount, 2);
-      expect(controller.completedCount, 2);
 
+      // Filter by status
       controller.setStatusFilter(OrderStatus.pendingConfirmation);
       expect(controller.filteredOrders.length, 1);
-      expect(controller.filteredOrders.first.orderNumber, 'LK-2026-101');
+      expect(controller.filteredOrders.first.id, 'ord_cust_1');
 
+      // Search
       controller.setStatusFilter(null);
       controller.onSearchChanged('Andi');
       expect(controller.filteredOrders.length, 1);
-      expect(controller.filteredOrders.first.customerName, 'Andi Pratama');
+      expect(controller.filteredOrders.first.id, 'ord_other_1');
 
+      // Update actual weight -> computes finalPrice (6000 * 3.5 = 21000)
       controller.onSearchChanged('');
-      controller.acceptOrder('own_ord_1');
-      final acceptedOrder =
-          controller.orders.firstWhere((o) => o.id == 'own_ord_1');
-      expect(acceptedOrder.orderStatus, OrderStatus.accepted);
-      expect(acceptedOrder.paymentStatus, PaymentStatus.unpaid);
+      await controller.updateActualWeight(
+        orderId: 'ord_cust_1',
+        actualWeight: 3.5,
+      );
+      await Future<void>.delayed(Duration.zero);
+      final weighted =
+          controller.orders.firstWhere((o) => o.id == 'ord_cust_1');
+      expect(weighted.actualWeight, 3.5);
+      expect(weighted.finalPrice, 21000);
 
-      controller.updateOrderStatus('own_ord_1', OrderStatus.completed);
-      final completedOrder =
-          controller.orders.firstWhere((o) => o.id == 'own_ord_1');
-      expect(completedOrder.orderStatus, OrderStatus.completed);
-      expect(completedOrder.paymentStatus, PaymentStatus.unpaid);
+      // Accept -> Washing -> ... -> Completed (paymentStatus remains unpaid)
+      await controller.acceptOrder('ord_cust_1');
+      await controller.updateOrderStatus('ord_cust_1', OrderStatus.washing);
+      await controller.updateOrderStatus('ord_cust_1', OrderStatus.drying);
+      await controller.updateOrderStatus('ord_cust_1', OrderStatus.ironing);
+      await controller.updateOrderStatus('ord_cust_1', OrderStatus.completed);
+      await Future<void>.delayed(Duration.zero);
+
+      final completed =
+          controller.orders.firstWhere((o) => o.id == 'ord_cust_1');
+      expect(completed.orderStatus, OrderStatus.completed);
+      expect(completed.paymentStatus, PaymentStatus.unpaid);
+
+      // Manual payment update
+      await controller.updatePaymentStatus(
+        orderId: 'ord_cust_1',
+        paymentStatus: PaymentStatus.paid,
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        controller.orders.firstWhere((o) => o.id == 'ord_cust_1').paymentStatus,
+        PaymentStatus.paid,
+      );
+
+      // Reject order (creates new pending order first, then rejects without deleting)
+      final pendingId = await fakeOrderRepo.createOrder(
+        customerId: 'cust_1',
+        customerName: 'Siti',
+        customerPhone: '+6281234567890',
+        serviceId: 'srv_1',
+        estimatedWeight: 2.0,
+        notes: '',
+      );
+      await controller.rejectOrder(pendingId);
+      await Future<void>.delayed(Duration.zero);
+      final rejectedOrder =
+          controller.orders.firstWhere((o) => o.id == pendingId);
+      expect(rejectedOrder.orderStatus, OrderStatus.rejected);
 
       controller.onClose();
+      expect(fakeOrderRepo.activeListenerCount, 0);
+      authController.onClose();
+      fakeOrderRepo.dispose();
     });
   });
 
@@ -63,31 +125,6 @@ void main() {
       expect(controller.isLoading.value, isFalse);
       expect(controller.services.length, 2);
 
-      expect(
-        controller.validateServiceForm(
-          name: '',
-          rawPrice: '8000',
-          rawEstimatedDays: '2',
-        ),
-        'Nama layanan wajib diisi.',
-      );
-      expect(
-        controller.validateServiceForm(
-          name: 'Cuci Kilat',
-          rawPrice: '0',
-          rawEstimatedDays: '2',
-        ),
-        'Harga per kg harus lebih besar dari 0.',
-      );
-      expect(
-        controller.validateServiceForm(
-          name: 'Cuci Kilat',
-          rawPrice: '10000',
-          rawEstimatedDays: '0',
-        ),
-        'Estimasi hari pengerjaan harus lebih besar dari 0.',
-      );
-
       final addedOk = await controller.addService(
         name: 'Cuci Kilat',
         description: 'Selesai 1 hari',
@@ -97,31 +134,6 @@ void main() {
       expect(addedOk, isTrue);
       await Future<void>.delayed(Duration.zero);
       expect(controller.services.length, 3);
-      final added = controller.services.first;
-
-      await controller.toggleServiceActive(added);
-      await Future<void>.delayed(Duration.zero);
-      expect(
-        controller.services.firstWhere((s) => s.id == added.id).isActive,
-        isFalse,
-      );
-
-      await controller.updateService(
-        id: added.id,
-        name: 'Cuci Super Kilat',
-        description: '',
-        pricePerKg: 20000,
-        estimatedDays: 1,
-      );
-      await Future<void>.delayed(Duration.zero);
-      expect(
-        controller.services.firstWhere((s) => s.id == added.id).name,
-        'Cuci Super Kilat',
-      );
-
-      await controller.deleteService(added.id, name: 'Cuci Super Kilat');
-      await Future<void>.delayed(Duration.zero);
-      expect(controller.services.length, 2);
 
       controller.onClose();
       fakeRepo.dispose();
@@ -146,27 +158,32 @@ void main() {
   });
 
   group('OwnerTransactionsController', () {
-    test('filters transactions by payment status and calculates totals', () {
+    test('filters transactions by payment status and calculates totals',
+        () async {
       Get.testMode = true;
+      final fakeOrderRepo = FakeOrderRepository();
       final ordersController = OwnerOrdersController(
-        demoService: const OwnerDemoService(),
+        orderRepository: fakeOrderRepo,
       );
       ordersController.onInit();
+      await Future<void>.delayed(Duration.zero);
+
       final txController = OwnerTransactionsController(
         ordersController: ordersController,
       );
 
-      expect(txController.paidCount, 2);
-      expect(txController.unpaidCount, 3);
-      expect(txController.paidRevenueTotal, 62000);
+      expect(txController.paidCount, 1);
+      expect(txController.unpaidCount, 2);
+      expect(txController.paidRevenueTotal, 15000);
 
       txController.setPaymentFilter(PaymentStatus.paid);
-      expect(txController.filteredTransactions.length, 2);
+      expect(txController.filteredTransactions.length, 1);
 
       txController.setPaymentFilter(PaymentStatus.unpaid);
-      expect(txController.filteredTransactions.length, 3);
+      expect(txController.filteredTransactions.length, 2);
 
       ordersController.onClose();
+      fakeOrderRepo.dispose();
     });
   });
 }

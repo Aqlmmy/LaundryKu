@@ -9,7 +9,7 @@ import '../../../shared/widgets/order_progress_timeline.dart';
 import '../../../shared/widgets/order_status_badge.dart';
 import '../controllers/customer_tracking_controller.dart';
 
-/// Tab Tracking untuk memantau progres pesanan aktif Customer (Milestone 04B).
+/// Tab Tracking untuk memantau progres pesanan aktif Customer dari Firestore (Milestone 06C).
 class CustomerTrackingTab extends GetView<CustomerTrackingController> {
   const CustomerTrackingTab({super.key});
 
@@ -24,41 +24,13 @@ class CustomerTrackingTab extends GetView<CustomerTrackingController> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Tracking Pesanan',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    Obx(() {
-                      if (!controller.isDemoData.value) {
-                        return const SizedBox.shrink();
-                      }
-                      return Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryLight,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: const Text(
-                          'Contoh / Demo',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.primaryDark,
-                          ),
-                        ),
-                      );
-                    }),
-                  ],
+                const Text(
+                  'Tracking Pesanan',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 const Text(
@@ -70,6 +42,45 @@ class CustomerTrackingTab extends GetView<CustomerTrackingController> {
                 ),
                 const SizedBox(height: 20),
                 Obx(() {
+                  if (controller.isLoading.value) {
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 48),
+                      child: Center(child: CircularProgressIndicator()),
+                    );
+                  }
+
+                  if (controller.errorMessage.value.isNotEmpty) {
+                    return LaundryCard(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        children: [
+                          const Icon(
+                            Icons.cloud_off_rounded,
+                            color: AppColors.danger,
+                            size: 36,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            controller.errorMessage.value,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          ElevatedButton(
+                            onPressed: controller.subscribeActiveOrders,
+                            style: ElevatedButton.styleFrom(
+                              minimumSize: const Size(140, 44),
+                            ),
+                            child: const Text('Coba Lagi'),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+
                   if (controller.activeOrders.isEmpty) {
                     return const EmptyStateCard(
                       icon: Icons.track_changes_rounded,
@@ -128,19 +139,35 @@ class CustomerTrackingTab extends GetView<CustomerTrackingController> {
                               _buildInfoRow('Layanan', order.serviceName),
                               const SizedBox(height: 6),
                               _buildInfoRow(
-                                'Berat',
-                                Formatters.weightKg(order.weightKg),
+                                'Estimasi Berat',
+                                Formatters.weightKg(order.estimatedWeight),
                               ),
+                              if (order.actualWeight != null) ...[
+                                const SizedBox(height: 6),
+                                _buildInfoRow(
+                                  'Berat Aktual',
+                                  Formatters.weightKg(order.actualWeight!),
+                                ),
+                              ],
                               const SizedBox(height: 6),
                               _buildInfoRow(
                                 'Estimasi Biaya',
-                                Formatters.rupiah(order.estimatedCost),
+                                Formatters.rupiah(order.estimatedPrice),
                               ),
-                              if (order.estimatedFinishAt != null) ...[
+                              if (order.finalPrice != null) ...[
+                                const SizedBox(height: 6),
+                                _buildInfoRow(
+                                  'Biaya Final',
+                                  Formatters.rupiah(order.finalPrice!),
+                                ),
+                              ],
+                              if (order.estimatedCompletion != null) ...[
                                 const SizedBox(height: 6),
                                 _buildInfoRow(
                                   'Estimasi Selesai',
-                                  Formatters.dateTime(order.estimatedFinishAt!),
+                                  Formatters.dateTime(
+                                    order.estimatedCompletion!,
+                                  ),
                                 ),
                               ],
                               const SizedBox(height: 16),

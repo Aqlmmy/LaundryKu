@@ -9,7 +9,7 @@ import '../../../shared/widgets/order_detail_sheet.dart';
 import '../../../shared/widgets/order_status_badge.dart';
 import '../controllers/customer_history_controller.dart';
 
-/// Tab History untuk melihat daftar riwayat pesanan Customer (Milestone 04B).
+/// Tab History untuk melihat daftar riwayat pesanan Customer dari Firestore (Milestone 06C).
 class CustomerHistoryTab extends GetView<CustomerHistoryController> {
   const CustomerHistoryTab({super.key});
 
@@ -24,41 +24,13 @@ class CustomerHistoryTab extends GetView<CustomerHistoryController> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Riwayat Pesanan',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    Obx(() {
-                      if (!controller.isDemoData.value) {
-                        return const SizedBox.shrink();
-                      }
-                      return Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryLight,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: const Text(
-                          'Contoh / Demo',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.primaryDark,
-                          ),
-                        ),
-                      );
-                    }),
-                  ],
+                const Text(
+                  'Riwayat Pesanan',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 const Text(
@@ -70,6 +42,45 @@ class CustomerHistoryTab extends GetView<CustomerHistoryController> {
                 ),
                 const SizedBox(height: 20),
                 Obx(() {
+                  if (controller.isLoading.value) {
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 48),
+                      child: Center(child: CircularProgressIndicator()),
+                    );
+                  }
+
+                  if (controller.errorMessage.value.isNotEmpty) {
+                    return LaundryCard(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        children: [
+                          const Icon(
+                            Icons.cloud_off_rounded,
+                            color: AppColors.danger,
+                            size: 36,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            controller.errorMessage.value,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          ElevatedButton(
+                            onPressed: controller.subscribeHistoryOrders,
+                            style: ElevatedButton.styleFrom(
+                              minimumSize: const Size(140, 44),
+                            ),
+                            child: const Text('Coba Lagi'),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+
                   if (controller.historyOrders.isEmpty) {
                     return const EmptyStateCard(
                       icon: Icons.history_rounded,

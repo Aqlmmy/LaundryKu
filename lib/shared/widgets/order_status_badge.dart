@@ -25,6 +25,10 @@ class OrderStatusBadge extends StatelessWidget {
           AppColors.success.withValues(alpha: 0.14),
           AppColors.success,
         ),
+      OrderStatus.rejected => (
+          AppColors.danger.withValues(alpha: 0.12),
+          AppColors.danger,
+        ),
     };
 
     return Container(

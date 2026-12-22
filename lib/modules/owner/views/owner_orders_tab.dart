@@ -10,7 +10,7 @@ import '../../../shared/widgets/order_status_badge.dart';
 import '../controllers/owner_orders_controller.dart';
 import 'owner_order_detail_sheet.dart';
 
-/// Tab Manajemen Pesanan Owner (Milestone 05).
+/// Tab Manajemen Pesanan Owner terhubung ke Cloud Firestore (Milestone 06C).
 class OwnerOrdersTab extends GetView<OwnerOrdersController> {
   const OwnerOrdersTab({super.key});
 
@@ -27,36 +27,13 @@ class OwnerOrdersTab extends GetView<OwnerOrdersController> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Manajemen Pesanan',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.primaryLight,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: const Text(
-                            'Simulasi Demo',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.primaryDark,
-                            ),
-                          ),
-                        ),
-                      ],
+                    const Text(
+                      'Manajemen Pesanan',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textPrimary,
+                      ),
                     ),
                     const SizedBox(height: 12),
                     TextField(
@@ -99,6 +76,45 @@ class OwnerOrdersTab extends GetView<OwnerOrdersController> {
           const SizedBox(height: 8),
           Expanded(
             child: Obx(() {
+              if (controller.isLoading.value) {
+                return const Center(child: CircularProgressIndicator());
+              }
+
+              if (controller.errorMessage.value.isNotEmpty) {
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: LaundryCard(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      children: [
+                        const Icon(
+                          Icons.cloud_off_rounded,
+                          color: AppColors.danger,
+                          size: 36,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          controller.errorMessage.value,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        ElevatedButton(
+                          onPressed: controller.subscribeOrders,
+                          style: ElevatedButton.styleFrom(
+                            minimumSize: const Size(140, 44),
+                          ),
+                          child: const Text('Coba Lagi'),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }
+
               final list = controller.filteredOrders;
               if (list.isEmpty) {
                 return const SingleChildScrollView(
@@ -107,10 +123,11 @@ class OwnerOrdersTab extends GetView<OwnerOrdersController> {
                     icon: Icons.search_off_rounded,
                     title: 'Pesanan tidak ditemukan',
                     description:
-                        'Ubah kata kunci pencarian atau pilih filter status lainnya.',
+                        'Belum ada pesanan masuk atau ubah kata kunci serta filter status.',
                   ),
                 );
               }
+
               return ListView.separated(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                 itemCount: list.length,

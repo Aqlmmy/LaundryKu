@@ -78,9 +78,25 @@ class OrderDetailSheet extends StatelessWidget {
             const SizedBox(height: 16),
             _buildRow('Nomor Pesanan', order.orderNumber),
             _buildRow('Layanan', order.serviceName),
-            _buildRow('Berat', Formatters.weightKg(order.weightKg)),
+            _buildRow(
+              'Estimasi Berat',
+              Formatters.weightKg(order.estimatedWeight),
+            ),
+            if (order.actualWeight != null)
+              _buildRow(
+                'Berat Aktual',
+                Formatters.weightKg(order.actualWeight!),
+              ),
             _buildRow('Tarif per kg', Formatters.rupiah(order.pricePerKg)),
-            _buildRow('Total Biaya', Formatters.rupiah(order.estimatedCost)),
+            _buildRow(
+              'Estimasi Biaya',
+              Formatters.rupiah(order.estimatedPrice),
+            ),
+            if (order.finalPrice != null)
+              _buildRow(
+                'Biaya Final',
+                Formatters.rupiah(order.finalPrice!),
+              ),
             _buildRow('Tanggal Pesan', Formatters.dateTime(order.createdAt)),
             if (order.estimatedFinishAt != null)
               _buildRow(

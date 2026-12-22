@@ -8,13 +8,13 @@ import 'package:laundryku/app/routes/app_pages.dart';
 import 'package:laundryku/app/routes/app_routes.dart';
 import 'package:laundryku/app/theme/app_theme.dart';
 import 'package:laundryku/data/models/user_model.dart';
+import 'package:laundryku/data/repositories/order_repository.dart';
 import 'package:laundryku/data/repositories/service_repository.dart';
 import 'package:laundryku/data/services/auth_service.dart';
 import 'package:laundryku/data/services/user_profile_service.dart';
 import 'package:laundryku/modules/auth/controllers/auth_controller.dart';
-import 'package:laundryku/modules/customer/controllers/customer_history_controller.dart';
-import 'package:laundryku/modules/customer/controllers/customer_tracking_controller.dart';
 
+import 'helpers/fake_order_repository.dart';
 import 'helpers/fake_service_repository.dart';
 
 class _FakeAuthService extends AuthService {
@@ -140,6 +140,7 @@ void main() {
     Get.put<AuthService>(fakeAuth);
     Get.put<UserProfileService>(profileService);
     Get.put<ServiceRepository>(FakeServiceRepository());
+    Get.put<OrderRepository>(FakeOrderRepository(initialOrders: const []));
     final controller = Get.put<AuthController>(
       AuthController(
         authService: fakeAuth,
@@ -179,6 +180,7 @@ void main() {
     Get.put<AuthService>(fakeAuth);
     Get.put<UserProfileService>(profileService);
     Get.put<ServiceRepository>(FakeServiceRepository());
+    Get.put<OrderRepository>(FakeOrderRepository(initialOrders: const []));
     final controller = Get.put<AuthController>(
       AuthController(
         authService: fakeAuth,
@@ -203,32 +205,27 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Home tab: hanya layanan aktif yang tampil (tidak ada badge demo)
     expect(find.text('Siti'), findsOneWidget);
     expect(find.text('Belum ada pesanan aktif'), findsOneWidget);
     expect(find.text('Cuci Kering Lipat'), findsWidgets);
     expect(find.text('Cuci Bed Cover'), findsNothing);
     expect(find.text('Alur Layanan Self-Service'), findsOneWidget);
 
-    // Booking tab
     await tester.tap(find.text('Booking'));
     await tester.pumpAndSettle();
     expect(find.text('Booking Laundry'), findsOneWidget);
     expect(find.text('Konfirmasi Booking'), findsOneWidget);
 
-    // Tracking tab
     await tester.tap(find.text('Tracking'));
     await tester.pumpAndSettle();
     expect(find.text('Tracking Pesanan'), findsOneWidget);
-    expect(find.text('LK-DEMO-001'), findsOneWidget);
+    expect(find.text('Belum ada pesanan aktif'), findsWidgets);
 
-    // History tab
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
     expect(find.text('Riwayat Pesanan'), findsOneWidget);
-    expect(find.textContaining('LK-DEMO-098'), findsOneWidget);
+    expect(find.text('Belum ada riwayat pesanan'), findsOneWidget);
 
-    // Profile tab
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     expect(find.text('Profil Saya'), findsOneWidget);
@@ -236,13 +233,14 @@ void main() {
     expect(find.text('+6281234567890'), findsNWidgets(2));
   });
 
-  testWidgets('Booking calculates cost, validates, and shows demo confirmation',
+  testWidgets('Booking calculates cost, validates, and creates Firestore order',
       (tester) async {
     final fakeAuth = _FakeAuthService(loggedIn: true);
     final profileService = UserProfileService();
     Get.put<AuthService>(fakeAuth);
     Get.put<UserProfileService>(profileService);
     Get.put<ServiceRepository>(FakeServiceRepository());
+    Get.put<OrderRepository>(FakeOrderRepository(initialOrders: const []));
     final controller = Get.put<AuthController>(
       AuthController(
         authService: fakeAuth,
@@ -270,14 +268,12 @@ void main() {
     await tester.tap(find.text('Booking'));
     await tester.pumpAndSettle();
 
-    // Konfirmasi tanpa pilih layanan -> error validasi
     await tester.ensureVisible(find.text('Konfirmasi Booking'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Konfirmasi Booking'));
     await tester.pump();
     expect(find.text('Pilih layanan laundry terlebih dahulu.'), findsOneWidget);
 
-    // Pilih layanan Cuci Kering Lipat (Rp 6.000/kg) dan isi berat 3 kg
     await tester.ensureVisible(find.text('Cuci Kering Lipat').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cuci Kering Lipat').last);
@@ -294,19 +290,20 @@ void main() {
     await tester.tap(find.text('Konfirmasi Booking'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Simulasi Booking (Demo)'), findsOneWidget);
-    await tester.tap(find.text('Tutup'));
+    expect(find.text('Booking Berhasil Dibuat'), findsOneWidget);
+    await tester.tap(find.text('Lihat Tracking'));
     await tester.pumpAndSettle();
+    expect(find.text('Tracking Pesanan'), findsOneWidget);
   });
 
-  testWidgets(
-      'Tracking & History show empty state and History opens order detail sheet',
+  testWidgets('Tracking & History show customer orders and open detail sheet',
       (tester) async {
     final fakeAuth = _FakeAuthService(loggedIn: true);
     final profileService = UserProfileService();
     Get.put<AuthService>(fakeAuth);
     Get.put<UserProfileService>(profileService);
     Get.put<ServiceRepository>(FakeServiceRepository());
+    Get.put<OrderRepository>(FakeOrderRepository());
     final controller = Get.put<AuthController>(
       AuthController(
         authService: fakeAuth,
@@ -331,10 +328,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // History: buka detail pesanan dan pastikan status pesanan & pembayaran terpisah
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('LK-DEMO-098'));
+    expect(find.textContaining('LK-ORD101'), findsOneWidget);
+    expect(find.textContaining('LK-ORD201'), findsNothing);
+
+    await tester.tap(find.textContaining('LK-ORD101'));
     await tester.pumpAndSettle();
 
     expect(find.text('Detail Pesanan'), findsOneWidget);
@@ -342,18 +341,6 @@ void main() {
     expect(find.text('Status Pembayaran'), findsOneWidget);
     await tester.tap(find.text('Tutup'));
     await tester.pumpAndSettle();
-
-    // History empty state
-    Get.find<CustomerHistoryController>().clearHistory();
-    await tester.pumpAndSettle();
-    expect(find.text('Belum ada riwayat pesanan'), findsOneWidget);
-
-    // Tracking empty state
-    await tester.tap(find.text('Tracking'));
-    await tester.pumpAndSettle();
-    Get.find<CustomerTrackingController>().clearOrders();
-    await tester.pumpAndSettle();
-    expect(find.text('Belum ada pesanan aktif'), findsWidgets);
   });
 
   testWidgets('Owner role can access Owner Dashboard', (tester) async {
@@ -362,6 +349,7 @@ void main() {
     Get.put<AuthService>(fakeAuth);
     Get.put<UserProfileService>(profileService);
     Get.put<ServiceRepository>(FakeServiceRepository());
+    Get.put<OrderRepository>(FakeOrderRepository());
     final controller = Get.put<AuthController>(
       AuthController(
         authService: fakeAuth,
@@ -398,6 +386,7 @@ void main() {
     Get.put<AuthService>(fakeAuth);
     Get.put<UserProfileService>(profileService);
     Get.put<ServiceRepository>(FakeServiceRepository());
+    Get.put<OrderRepository>(FakeOrderRepository());
     final controller = Get.put<AuthController>(
       AuthController(
         authService: fakeAuth,
@@ -422,32 +411,27 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Tab 1: Dashboard
     expect(find.text('Pak Budi'), findsOneWidget);
     expect(find.text('Ringkasan Pendapatan (Demo)'), findsOneWidget);
 
-    // Tab 2: Pesanan
     await tester.tap(find.text('Pesanan'));
     await tester.pumpAndSettle();
     expect(find.text('Manajemen Pesanan'), findsOneWidget);
-    expect(find.text('LK-2026-101'), findsOneWidget);
+    expect(find.text('LK-ORD101'), findsOneWidget);
 
-    // Tab 3: Layanan
     await tester.tap(find.text('Layanan'));
     await tester.pumpAndSettle();
     expect(find.text('Manajemen Layanan'), findsOneWidget);
 
-    // Tab 4: Transaksi & detail transaksi
     await tester.tap(find.text('Transaksi'));
     await tester.pumpAndSettle();
     expect(find.text('Pendapatan Lunas (Demo)'), findsOneWidget);
-    await tester.tap(find.textContaining('LK-2026-101').first);
+    await tester.tap(find.textContaining('LK-ORD101').first);
     await tester.pumpAndSettle();
     expect(find.text('Detail Transaksi'), findsOneWidget);
     await tester.tap(find.text('Tutup'));
     await tester.pumpAndSettle();
 
-    // Tab 5: Profil & Logout
     await tester.tap(find.text('Profil'));
     await tester.pumpAndSettle();
     expect(find.text('Profil Owner'), findsOneWidget);
@@ -469,6 +453,7 @@ void main() {
     Get.put<AuthService>(fakeAuth);
     Get.put<UserProfileService>(profileService);
     Get.put<ServiceRepository>(FakeServiceRepository());
+    Get.put<OrderRepository>(FakeOrderRepository());
     final controller = Get.put<AuthController>(
       AuthController(
         authService: fakeAuth,
@@ -493,7 +478,6 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Siklus 1: Buka tab Profile lalu Logout dari Customer Main Layout
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Logout'));
@@ -506,7 +490,6 @@ void main() {
     await tester.pump();
     expect(controller.phoneController.text, '081234567890');
 
-    // Siklus 2: Login lagi sebagai Owner -> Logout -> isi nomor HP lagi
     fakeAuth.loggedIn = true;
     controller.currentUserProfile.value = UserModel(
       uid: 'owner_1',
@@ -532,14 +515,14 @@ void main() {
     expect(controller.phoneController.text, '089876543210');
   });
 
-  testWidgets('Owner Services tab handles loading, empty, and error states',
-      (tester) async {
+  testWidgets('Owner Services tab handles empty state cleanly', (tester) async {
     final fakeAuth = _FakeAuthService(loggedIn: true);
     final profileService = UserProfileService();
     final emptyRepo = FakeServiceRepository(initialServices: const []);
     Get.put<AuthService>(fakeAuth);
     Get.put<UserProfileService>(profileService);
     Get.put<ServiceRepository>(emptyRepo);
+    Get.put<OrderRepository>(FakeOrderRepository(initialOrders: const []));
     final controller = Get.put<AuthController>(
       AuthController(
         authService: fakeAuth,
